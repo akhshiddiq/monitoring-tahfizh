@@ -8329,6 +8329,21 @@
     <h2 class="text-lg font-black text-red-700 dark:text-red-300"><i class="fa-solid fa-file-arrow-up mr-2"></i>GANTI FILE</h2>
     <p class="text-sm font-bold text-slate-600 dark:text-slate-300">Menu khusus untuk mengganti data menggunakan CSV. Pastikan file cadangan tersedia sebelum melanjutkan.</p>
     <div id="rqMoveImportCardTarget" class="space-y-3"></div>
+    <div class="mt-4 rounded-2xl border-2 border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/20 p-4 space-y-3">
+      <div class="font-black text-emerald-900 dark:text-emerald-200"><i class="fa-solid fa-database mr-2"></i>1. GANTI DATA APLIKASI (JSON)</div>
+      <p class="text-xs font-semibold text-slate-700 dark:text-slate-300">Pilih file <b>Backup-Data-Aplikasi-....json</b> dari Google Drive. Ini memulihkan data bacaan, hafalan, target, riwayat, dan pengaturan aplikasi.</p>
+      <input id="rqReplaceAppJson" type="file" accept=".json,application/json" class="block w-full text-xs text-slate-700 dark:text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-700 file:px-3 file:py-2 file:font-bold file:text-white">
+      <button type="button" id="rqReplaceAppJsonBtn" class="w-full rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm py-3">GANTI DATA APLIKASI</button>
+      <div id="rqReplaceAppJsonStatus" class="text-xs font-bold text-slate-600 dark:text-slate-300">Belum ada file data dipilih.</div>
+    </div>
+    <div class="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/20 p-4 space-y-3">
+      <div class="font-black text-sky-900 dark:text-sky-200"><i class="fa-solid fa-images mr-2"></i>2. GANTI MANIFEST FOTO</div>
+      <p class="text-xs font-semibold text-slate-700 dark:text-slate-300">Pilih <b>Manifest-Foto-Koreksi.json</b>. Sistem akan mengambil foto Bacaan dan Hafalan dari Google Drive berdasarkan ID foto di manifest, lalu menyimpannya ke laptop.</p>
+      <input id="rqReplacePhotoManifest" type="file" accept=".json,application/json" class="block w-full text-xs text-slate-700 dark:text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-700 file:px-3 file:py-2 file:font-bold file:text-white">
+      <button type="button" id="rqReplacePhotoManifestBtn" class="w-full rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-black text-sm py-3">PULIHKAN FOTO DARI MANIFEST</button>
+      <div id="rqReplacePhotoManifestStatus" class="text-xs font-bold text-slate-600 dark:text-slate-300">Belum ada manifest dipilih.</div>
+    </div>
+    <div class="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 p-3 text-xs font-bold text-amber-900 dark:text-amber-200">Penting: lakukan GANTI DATA APLIKASI terlebih dahulu, lalu pulihkan Manifest Foto. Jangan hapus data atau backup di HP lama sebelum semua data dan foto terlihat di laptop.</div>
   </div>
 </section>
 
@@ -11560,6 +11575,66 @@ progress(98,'Menyimpan daftar foto','Mengunggah manifest berisi identitas santri
 const manifestBlob=new Blob([JSON.stringify(manifest,null,2)],{type:'application/json'});await uploadBlob('Manifest-Foto-Koreksi.json','application/json',manifestBlob,run.id);completed++;progress(100,'Backup selesai','Semua data dan foto koreksi berhasil dikirim ke Google Drive.','✓ Manifest tersimpan');
 say('Alhamdulillah berhasil ter-backup di Google Drive. Data aplikasi: 1 file; Foto Bacaan: '+bacaanDone+'; Foto Hafalan: '+hafalanDone+'.');showSuccessLocation(folderName,run.id);
 }catch(e){say('Backup belum selesai: '+(e.message||String(e))+'. Data yang sudah terunggah tetap berada di folder backup. Hubungkan ulang Google Drive jika izin akses kedaluwarsa.',true);progressTitle.textContent='Backup belum selesai';progressDetail.textContent=e.message||String(e);if(/401|expired|invalid credentials/i.test(e.message||'')){token='';authReady=false;backupBtn.disabled=true;}}finally{backupBtn.textContent=old;backupBtn.disabled=!token;connectBtn.disabled=false;}}
+
+// Restore lintas perangkat: JSON data aplikasi dan manifest foto dipisahkan agar tidak tertukar.
+const appJsonInput=$('rqReplaceAppJson'),appJsonBtn=$('rqReplaceAppJsonBtn'),appJsonStatus=$('rqReplaceAppJsonStatus');
+const manifestInput=$('rqReplacePhotoManifest'),manifestBtn=$('rqReplacePhotoManifestBtn'),manifestStatus=$('rqReplacePhotoManifestStatus');
+function fileStatus(el,msg,bad=false){if(el){el.textContent=msg;el.style.color=bad?'#b91c1c':'#166534';}}
+async function readDriveImage(fileId){
+  const res=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(fileId)+'?alt=media',{headers:{Authorization:'Bearer '+token}});
+  if(!res.ok){let msg='Gagal mengambil foto dari Google Drive ('+res.status+').';try{const j=await res.json();msg=j.error?.message||msg}catch(_){}throw new Error(msg);}
+  const blob=await res.blob();
+  return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(new Error('Gagal membaca foto hasil unduhan.'));r.readAsDataURL(blob);});
+}
+async function writeCorrectionRecords(records){
+  const db=await openCorrectionDB();
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('corrections','readwrite'),store=tx.objectStore('corrections');
+      for(const rec of records)store.put(rec);
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Gagal menyimpan foto ke penyimpanan laptop.'));tx.onabort=()=>reject(tx.error||new Error('Penyimpanan foto dibatalkan.'));
+    });
+  }finally{db.close();}
+}
+appJsonBtn?.addEventListener('click',async()=>{
+  const file=appJsonInput?.files?.[0];if(!file){fileStatus(appJsonStatus,'Pilih file Backup-Data-Aplikasi JSON terlebih dahulu.',true);return;}
+  try{
+    const obj=safeParse(await file.text(),null);
+    if(!obj||obj.format!=='rq-al-khansa-google-drive-backup'||!obj.localStorage||typeof obj.localStorage!=='object')throw new Error('File bukan Backup-Data-Aplikasi dari Google Drive.');
+    if(!confirm('GANTI DATA APLIKASI di laptop ini? Semua data rq_* yang ada akan diganti dengan isi file backup. Pastikan Anda sudah membuat backup laptop ini jika ada data penting.'))return;
+    const previous={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith('rq_'))previous[k]=localStorage.getItem(k);}
+    try{
+      for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('rq_'))localStorage.removeItem(k);}
+      for(const [k,v] of Object.entries(obj.localStorage)){if(k.startsWith('rq_'))localStorage.setItem(k,String(v));}
+    }catch(e){
+      for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('rq_'))localStorage.removeItem(k);}
+      for(const [k,v] of Object.entries(previous))localStorage.setItem(k,v);
+      throw e;
+    }
+    fileStatus(appJsonStatus,'Data aplikasi berhasil dipulihkan. Halaman akan dimuat ulang.');setTimeout(()=>location.reload(),900);
+  }catch(e){fileStatus(appJsonStatus,'Gagal: '+(e.message||e),true);}
+});
+manifestBtn?.addEventListener('click',async()=>{
+  const file=manifestInput?.files?.[0];if(!file){fileStatus(manifestStatus,'Pilih Manifest-Foto-Koreksi.json terlebih dahulu.',true);return;}
+  if(!token){fileStatus(manifestStatus,'Hubungkan Google Drive terlebih dahulu melalui menu Backup.',true);return;}
+  manifestBtn.disabled=true;manifestBtn.textContent='Memulihkan foto...';
+  try{
+    const manifest=safeParse(await file.text(),null);
+    if(!manifest||manifest.format!=='rq-image-corrections-backup'||!Array.isArray(manifest.items))throw new Error('File bukan Manifest-Foto-Koreksi yang dikenali.');
+    if(!confirm('Pulihkan '+manifest.items.length+' foto Bacaan dan Hafalan dari Google Drive ke laptop? Foto dengan ID sama akan diperbarui.'))return;
+    const restored=[];
+    for(let i=0;i<manifest.items.length;i++){
+      const item=manifest.items[i];if(!item.driveFileId)continue;
+      fileStatus(manifestStatus,'Mengunduh foto '+(i+1)+' dari '+manifest.items.length+': '+(item.name||'Santri')+'...');
+      const image=await readDriveImage(item.driveFileId);
+      restored.push({id:item.id,type:item.type==='hafalan'?'hafalan':'bacaan',name:item.name||'',tanggal:item.tanggal||'',note:item.note||'',createdAt:item.createdAt||new Date().toISOString(),updatedAt:item.updatedAt||'',image});
+    }
+    await writeCorrectionRecords(restored);
+    fileStatus(manifestStatus,'Berhasil memulihkan '+restored.length+' foto ke laptop. Buka menu Koleksi Gambar untuk memeriksa foto.');
+    window.dispatchEvent(new CustomEvent('rq:corrections-restored',{detail:{count:restored.length}}));
+  }catch(e){fileStatus(manifestStatus,'Pemulihan foto gagal: '+(e.message||e),true);}
+  finally{manifestBtn.disabled=false;manifestBtn.textContent='PULIHKAN FOTO DARI MANIFEST';}
+});
 connectBtn.addEventListener('click',connect);backupBtn.addEventListener('click',runBackup);clientInput.addEventListener('change',()=>{localStorage.setItem(CLIENT_KEY,clientInput.value.trim());token='';backupBtn.disabled=true;say('Client ID disimpan. Hubungkan kembali Google Drive.');});
 })();
 </script>
