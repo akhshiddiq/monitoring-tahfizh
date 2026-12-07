@@ -1047,7 +1047,7 @@
             const target = document.getElementById(`section-${reportTab ? 'laporan' : tabId}`);
             if (target) target.classList.remove('hidden');
             
-            ['setoran', 'materi', 'laporan-personal', 'laporan-grup', 'rekapan', 'export', 'ganti-file', 'versi'].forEach(t => {
+            ['setoran', 'materi', 'laporan-personal', 'laporan-grup', 'rekapan', 'export', 'backup', 'ganti-file', 'versi'].forEach(t => {
                 const btn = document.getElementById(`btnTab-${t}`);
                 if (btn) {
                     btn.className = (t === tabId)
@@ -7759,7 +7759,8 @@
                                 <button onclick="window.switchTab('laporan-personal')" id="btnTab-laporan-personal" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-emerald-100 hover:bg-emerald-700/65 transition-all shrink-0">Laporan WA Personal</button>
                 <button onclick="window.switchTab('laporan-grup')" id="btnTab-laporan-grup" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-emerald-100 hover:bg-emerald-700/65 transition-all shrink-0">Laporan WA Grup</button>                                  <button onclick="window.switchTab('rekapan')" id="btnTab-rekapan" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-emerald-100 hover:bg-emerald-700/65 transition-all shrink-0">Rekapan</button>
                 
-                <button onclick="window.switchTab('export')" id="btnTab-export" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-emerald-100 hover:bg-emerald-700/65 transition-all shrink-0">Data</button>
+                <button onclick="window.switchTab('export')" id="btnTab-export" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-emerald-100 hover:bg-emerald-700/65 transition-all shrink-0">Data Santri</button>
+                <button onclick="window.switchTab('backup')" id="btnTab-backup" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-emerald-100 hover:bg-emerald-700/65 transition-all shrink-0"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>Backup</button>
                 <button onclick="window.switchTab('ganti-file')" id="btnTab-ganti-file" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black text-white bg-red-600 hover:bg-red-700 border-2 border-red-300 shadow-lg transition-all shrink-0">GANTI FILE</button>
                 <button onclick="window.switchTab('versi')" id="btnTab-versi" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-emerald-100 hover:bg-emerald-700/65 transition-all shrink-0">Versi</button>
             </div>
@@ -8292,6 +8293,14 @@
 <!-- SECTION: RIWAYAT INPUT PER NAMA -->
 <!-- SECTION: CLOUD & EXPORT -->
         <!-- SECTION: ALUR SINKRON -->
+<section id="section-backup" class="hidden space-y-4">
+  <div class="rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-2">
+    <h2 class="text-lg sm:text-xl font-black text-emerald-800 dark:text-emerald-300"><i class="fa-solid fa-cloud-arrow-up mr-2"></i>Backup Data & Foto</h2>
+    <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">Pusat pencadangan aplikasi. Data utama tetap tersimpan offline di perangkat. Gunakan Google Drive untuk menyimpan salinan data aplikasi serta foto koreksi Bacaan dan Hafalan.</p>
+  </div>
+  <div id="rqBackupMenuMount" class="space-y-4"></div>
+</section>
+
 <section id="section-ganti-file" class="hidden space-y-4">
   <div class="bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-2xl shadow-sm border-2 border-red-300 dark:border-red-900 space-y-3">
     <h2 class="text-lg font-black text-red-700 dark:text-red-300"><i class="fa-solid fa-file-arrow-up mr-2"></i>GANTI FILE</h2>
@@ -11488,11 +11497,11 @@ html.dark #rqSafetyBackupBox #rqSafetyBackupLocation b{color:#ecfdf5 !important}
 const $=id=>document.getElementById(id), CLIENT_KEY='rq_google_drive_oauth_client_id_v1';
 const clientInput=$('rqDriveClientId'),connectBtn=$('rqDriveConnectBtn'),backupBtn=$('rqDriveBackupBtn'),status=$('rqDriveStatus');
 if(!clientInput||!connectBtn||!backupBtn||!status)return;
-clientInput.value=localStorage.getItem(CLIENT_KEY)||'';
+clientInput.value=localStorage.getItem(CLIENT_KEY)||'770869049768-s57ltvqt0fot7395ov260gq69l7soi0b.apps.googleusercontent.com';
 let token='',tokenClient=null,authReady=false;
 function say(msg,bad=false){status.textContent=msg;status.style.background=bad?'#fee2e2':'#dcfce7';status.style.color=bad?'#991b1b':'#14532d';}
 function loadGIS(){return new Promise((resolve,reject)=>{if(window.google?.accounts?.oauth2)return resolve();let sc=document.querySelector('script[data-rq-gis]');if(sc){sc.addEventListener('load',resolve,{once:true});sc.addEventListener('error',reject,{once:true});return;}sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.defer=true;sc.dataset.rqGis='1';sc.onload=resolve;sc.onerror=()=>reject(new Error('Gagal memuat layanan login Google. Periksa internet atau pemblokir konten.'));document.head.appendChild(sc);});}
-async function connect(){const clientId=clientInput.value.trim();if(!clientId){say('Masukkan OAuth Client ID dari Google Cloud terlebih dahulu.',true);clientInput.focus();return;}localStorage.setItem(CLIENT_KEY,clientId);connectBtn.disabled=true;connectBtn.textContent='Menghubungkan...';try{await loadGIS();tokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/drive.file',callback:resp=>{connectBtn.disabled=false;connectBtn.textContent='Hubungkan Google Drive';if(resp?.access_token){token=resp.access_token;authReady=true;backupBtn.disabled=false;say('Google Drive berhasil terhubung. Siap membuat backup.');}else{token='';authReady=false;backupBtn.disabled=true;say('Google tidak memberikan izin akses. Silakan coba hubungkan kembali.',true);}},error_callback:err=>{connectBtn.disabled=false;connectBtn.textContent='Hubungkan Google Drive';say('Login Google gagal: '+(err?.message||'izin tidak diberikan'),true);}});tokenClient.requestAccessToken({prompt:'consent'});}catch(e){connectBtn.disabled=false;connectBtn.textContent='Hubungkan Google Drive';say(e.message||String(e),true);}}
+async function connect(){const clientId=clientInput.value.trim();if(!clientId){say('Masukkan OAuth Client ID dari Google Cloud terlebih dahulu.',true);clientInput.focus();return;}localStorage.setItem(CLIENT_KEY,clientId);connectBtn.disabled=true;connectBtn.textContent='Menghubungkan...';try{await loadGIS();tokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/drive.file',callback:resp=>{connectBtn.disabled=false;connectBtn.textContent='Hubungkan Google Drive';if(resp?.access_token){token=resp.access_token;authReady=true;backupBtn.disabled=false;say('Google Drive berhasil terhubung. Siap membuat backup.');}else{token='';authReady=false;backupBtn.disabled=true;say('Google tidak memberikan izin akses. Silakan coba hubungkan kembali.',true);}},error_callback:err=>{connectBtn.disabled=false;connectBtn.textContent='Hubungkan Google Drive';say('Login Google gagal: '+(err?.message||'izin tidak diberikan'),true);}});tokenClient.requestAccessToken({prompt:'select_account consent',login_hint:'muhammadshiddiq027@gmail.com'});}catch(e){connectBtn.disabled=false;connectBtn.textContent='Hubungkan Google Drive';say(e.message||String(e),true);}}
 async function driveFetch(url,options={}){const res=await fetch(url,{...options,headers:{...(options.headers||{}),Authorization:'Bearer '+token}});let body={};try{body=await res.json()}catch(_){}if(!res.ok)throw new Error(body?.error?.message||('Google Drive API error '+res.status));return body;}
 async function createFolder(name,parent){const meta={name,mimeType:'application/vnd.google-apps.folder'};if(parent)meta.parents=[parent];return driveFetch('https://www.googleapis.com/drive/v3/files?fields=id,name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(meta)});}
 async function getRootFolder(){const q=encodeURIComponent("name='Backup Monitoring Tahfizh RQ Al-Khansa' and mimeType='application/vnd.google-apps.folder' and trashed=false");const found=await driveFetch('https://www.googleapis.com/drive/v3/files?q='+q+'&spaces=drive&pageSize=10&fields=files(id,name)');if(found.files?.length)return found.files[0];return createFolder('Backup Monitoring Tahfizh RQ Al-Khansa',null);}
@@ -11510,6 +11519,78 @@ connectBtn.addEventListener('click',connect);backupBtn.addEventListener('click',
 })();
 </script>
 <!-- END GOOGLE DRIVE BACKUP -->
+
+
+<script id="rq-backup-menu-reorganization-v1">
+(function(){
+  'use strict';
+  function setupBackupMenu(){
+    const section=document.getElementById('section-backup');
+    const mount=document.getElementById('rqBackupMenuMount');
+    const center=document.getElementById('rqOfflineCenter');
+    if(!section||!mount||!center||center.dataset.rqMoved==='1')return;
+    // Pindahkan seluruh pusat backup offline dan Google Drive ke menu Backup.
+    mount.appendChild(center);
+    center.dataset.rqMoved='1';
+    center.classList.add('rq-offline-in-backup');
+    // Pindahkan panel backup/restore CSV lama ke menu Backup agar tidak lagi
+    // bercampur dengan menu Data Santri. Tidak menghapus mesin restore yang ada.
+    const csvInput=document.getElementById('rqOfflineCsvImportInput');
+    let csvPanel=csvInput;
+    while(csvPanel&&!(csvPanel.classList?.contains('bg-sky-50')&&csvPanel.classList?.contains('p-4')))csvPanel=csvPanel.parentElement;
+    if(csvPanel&&csvPanel.parentElement!==mount){
+      const heading=document.createElement('div');
+      heading.className='rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/30 p-3 text-sm font-black text-sky-900 dark:text-sky-200';
+      heading.textContent='Backup Lokal & Pemulihan Data (CSV)';
+      mount.appendChild(heading);
+      mount.appendChild(csvPanel);
+    }
+    const safetyPlacement=document.getElementById('rqSafetyBackupPlacement');
+    if(safetyPlacement&&safetyPlacement.parentElement!==mount)mount.appendChild(safetyPlacement);
+    center.style.position='static';
+    center.style.width='100%';
+    center.style.maxWidth='none';
+    center.style.margin='0';
+    center.style.right='auto';
+    center.style.bottom='auto';
+    center.style.zIndex='auto';
+    const card=center.querySelector('.rq-offline-card');
+    if(card){card.style.padding='16px';card.style.borderRadius='18px';card.style.boxShadow='none';card.style.border='1px solid #cbd5e1';}
+    // Tombol mengambang lama dihapus; semua akses backup kini melalui menu Backup.
+    document.getElementById('rqOfflineOpenBtn')?.remove();
+    const close=center.querySelector('#rqOfflineCloseBtn');
+    if(close){close.remove();}
+    // Hilangkan kontrol unduh CSV lama dari menu Data Santri; fungsi data lainnya tetap utuh.
+    const dataSection=document.getElementById('section-export');
+    if(dataSection){
+      dataSection.querySelectorAll('button[onclick*="exportAllLocalDataToCsv"],button[onclick*="exportRekapanSemuaSantriExcel"]').forEach(btn=>{
+        const card=btn.closest('.p-3\\.5')||btn.closest('.p-4')||btn.parentElement;
+        if(card&&dataSection.contains(card))card.remove();else btn.remove();
+      });
+      dataSection.querySelectorAll('#rqDataVersionSummary,#rqFileNotesCard').forEach(el=>el.remove());
+    }
+    // Hilangkan penekanan visual lama khusus Download CSV.
+    document.querySelectorAll('.rq-download-priority-card').forEach(el=>el.classList.remove('rq-download-priority-card'));
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupBackupMenu,{once:true});else setupBackupMenu();
+  // Pastikan menu Backup dapat dipilih melalui mesin tab yang sudah ada.
+  const oldSwitch=window.switchTab;
+  if(typeof oldSwitch==='function'&&!oldSwitch.__rqBackupMenuWrapped){
+    const wrapped=function(tabId){if(tabId==='backup')setupBackupMenu();return oldSwitch.apply(this,arguments);};
+    wrapped.__rqBackupMenuWrapped=true;window.switchTab=wrapped;
+  }
+})();
+</script>
+<style id="rq-backup-menu-reorganization-style">
+#section-backup #rqOfflineCenter{display:block!important;position:static!important;width:100%!important;max-width:none!important;margin:0!important;right:auto!important;bottom:auto!important;z-index:auto!important;font-family:inherit}
+#section-backup #rqOfflineCenter .rq-offline-card{padding:16px!important;border-radius:18px!important;box-shadow:none!important}
+#section-backup #rqOfflineCenter .rq-offline-title{font-size:15px!important}
+#section-backup #rqOfflineCenter .rq-offline-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#section-backup #rqOfflineCenter button{font-size:12px;padding:10px;min-height:42px}
+#section-backup #rqDriveBackupBox{margin-top:16px!important;padding:16px!important;border-radius:16px!important}
+#section-backup #rqDriveBackupBox button{min-height:42px}
+@media(max-width:640px){#section-backup #rqOfflineCenter .rq-offline-actions{grid-template-columns:1fr 1fr}}
+</style>
 
 </body>
 
