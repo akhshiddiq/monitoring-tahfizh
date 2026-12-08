@@ -8328,7 +8328,80 @@
     <h2 class="text-lg sm:text-xl font-black text-emerald-800 dark:text-emerald-300"><i class="fa-solid fa-cloud-arrow-up mr-2"></i>Backup Data & Foto</h2>
     <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">Pusat pencadangan aplikasi. Data utama tetap tersimpan offline di perangkat. Gunakan Google Drive untuk menyimpan salinan data aplikasi serta foto koreksi Bacaan dan Hafalan.</p>
   </div>
-  <div id="rqBackupMenuMount" class="space-y-4"></div>
+  <div id="rqBackupMenuMount" class="space-y-4"><div id="rqOfflineCenter" aria-label="Pusat data offline">
+  <div class="rq-offline-card">
+    <div class="rq-offline-head">
+      <div class="rq-offline-title"><i class="fa-solid fa-shield-halved"></i> Data Offline</div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span class="rq-offline-badge">1 PERANGKAT</span>
+        <button type="button" id="rqOfflineCloseBtn" class="rq-offline-close" title="Tutup panel">×</button>
+      </div>
+    </div>
+    <div class="rq-offline-actions">
+      <button type="button" id="rqBackupBtn"><i class="fa-solid fa-download"></i> Backup Data</button>
+      <button type="button" id="rqRestoreBtn"><i class="fa-solid fa-upload"></i> Restore Data</button>
+      <button type="button" id="rqHealthBtn"><i class="fa-solid fa-heart-pulse"></i> Cek Database</button>
+      <button type="button" id="rqDiagBtn"><i class="fa-solid fa-stethoscope"></i> Diagnosa Sistem</button>
+      <button type="button" id="rqStorageCheckBtn"><i class="fa-solid fa-database"></i> Cek Storage</button>
+    </div>
+    <style>
+#rqSafetyBackupBox .rq-safety-title{color:#0f172a}
+#rqSafetyBackupBox .rq-safety-desc,#rqSafetyBackupBox .rq-safety-help{color:#475569}
+#rqSafetyBackupBox .rq-safety-option{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a;font-weight:900;cursor:pointer}
+#rqSafetyBackupBox .rq-safety-option input{width:18px;height:18px;accent-color:#0f766e;cursor:pointer}
+#rqSafetyBackupBox .rq-safety-option:has(input:checked){border-color:#0f766e;background:#ecfdf5;color:#065f46}
+html.dark #rqSafetyBackupBox{background:#0f172a !important;border-color:#334155 !important}
+html.dark #rqSafetyBackupBox .rq-safety-title{color:#f8fafc !important}
+html.dark #rqSafetyBackupBox .rq-safety-desc,html.dark #rqSafetyBackupBox .rq-safety-help{color:#cbd5e1 !important}
+html.dark #rqSafetyBackupBox .rq-safety-option{background:#1e293b;color:#f8fafc;border-color:#475569}
+html.dark #rqSafetyBackupBox .rq-safety-option:has(input:checked){background:#064e3b;color:#d1fae5;border-color:#10b981}
+html.dark #rqSafetyBackupBox #rqSafetyBackupInfo{color:#cbd5e1 !important}
+html.dark #rqSafetyBackupBox #rqSafetyBackupInfo b{color:#f8fafc !important}
+html.dark #rqSafetyBackupBox #rqSafetyBackupLocation{background:#064e3b !important;border-color:#047857 !important;color:#d1fae5 !important}
+html.dark #rqSafetyBackupBox #rqSafetyBackupLocation b{color:#ecfdf5 !important}
+</style>
+    <div id="rqSafetyBackupBox" style="margin-top:10px;padding:16px;border:2px solid #bfdbfe;border-radius:16px;background:#f8fafc">
+      <div class="rq-safety-title" style="font-weight:900;font-size:15px;margin-bottom:6px"><i class="fa-solid fa-shield-halved"></i> Backup Pengaman Otomatis</div>
+      <div class="rq-safety-desc" style="font-size:10px;font-weight:700;margin-bottom:10px">Opsional. Default OFF agar proses Ganti File tidak terhalang. Jika ON, backup dibuat sebelum tindakan yang didukung.</div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <label class="rq-safety-option">
+          <input id="rqSafetyBackupOn" name="rqSafetyBackupMode" type="radio" value="on">
+          <span>ON</span>
+        </label>
+        <label class="rq-safety-option">
+          <input id="rqSafetyBackupOff" name="rqSafetyBackupMode" type="radio" value="off">
+          <span>OFF</span>
+        </label>
+        <button type="button" id="rqSafetyBackupFolderBtn" style="padding:8px 11px;border-radius:10px;background:#0f766e;color:#fff;font-weight:900"><i class="fa-solid fa-folder-open"></i> Pilih Folder Simpan</button>
+        <button type="button" id="rqSafetyBackupResetFolderBtn" style="padding:8px 11px;border-radius:10px;background:#e2e8f0;color:#334155;font-weight:900"><i class="fa-solid fa-rotate-left"></i> Reset Folder</button>
+      </div>
+      <div id="rqSafetyBackupInfo" style="font-size:11px;line-height:1.6;color:#475569">Memuat pengaturan backup...</div>
+      <div id="rqSafetyBackupLocation" style="margin-top:8px;padding:9px 11px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:10px;line-height:1.55;color:#065f46">Lokasi penyimpanan: belum dipilih.</div>
+      <div class="rq-safety-help" style="margin-top:7px;font-size:10px">Jika ON, backup pengaman <b>disimpan langsung ke folder yang Anda pilih</b>, bukan ke folder Downloads. Nama folder akan ditampilkan di sini. Browser tidak mengizinkan aplikasi menampilkan alamat/path lengkap folder demi keamanan, tetapi file JSON benar-benar ditulis ke folder yang Anda pilih. Jika OFF, backup pengaman tidak dibuat. Pengaturan awal aplikasi adalah OFF.</div>
+    </div>
+    <div id="rqDriveBackupBox" style="margin-top:12px;padding:15px;border:2px solid #16a34a;border-radius:16px;background:#f0fdf4;color:#14532d">
+      <div style="font-weight:900;font-size:15px;margin-bottom:5px">☁️ Backup Google Drive</div>
+      <div style="font-size:11px;line-height:1.55;margin-bottom:10px">Backup data aplikasi dan foto koreksi Bacaan/Hafalan ke Google Drive. Penyimpanan lokal tetap menjadi penyimpanan utama.</div>
+      <label for="rqDriveClientId" style="display:block;font-size:11px;font-weight:900;margin-bottom:4px">Google OAuth Client ID</label>
+      <input id="rqDriveClientId" type="text" placeholder="Tempel OAuth Client ID dari Google Cloud" style="width:100%;padding:9px;border:1px solid #86efac;border-radius:9px;background:white;color:#0f172a;font-size:12px;margin-bottom:8px">
+      <div style="display:flex;flex-wrap:wrap;gap:7px">
+        <button type="button" id="rqDriveConnectBtn" style="padding:9px 12px;border-radius:9px;background:#2563eb;color:white;font-weight:900;font-size:12px">Hubungkan Google Drive</button>
+        <button type="button" id="rqDriveBackupBtn" style="padding:9px 12px;border-radius:9px;background:#15803d;color:white;font-weight:900;font-size:12px" disabled>Backup Data + Foto Sekarang</button>
+      </div>
+      <div id="rqDriveStatus" style="margin-top:9px;padding:9px;border-radius:9px;background:#dcfce7;color:#14532d;font-size:11px;line-height:1.5">Belum terhubung. Masukkan Client ID lalu hubungkan akun Google.</div>
+      <div id="rqDriveProgressBox" style="display:none;margin-top:10px;padding:11px;border:1px solid #86efac;border-radius:11px;background:#f0fdf4;color:#14532d">
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:11px;font-weight:900"><span id="rqDriveProgressTitle">Menyiapkan backup</span><span id="rqDriveProgressPct" style="font-size:15px;font-variant-numeric:tabular-nums">0%</span></div>
+        <div style="height:11px;background:#d1fae5;border-radius:99px;overflow:hidden;margin-top:8px"><div id="rqDriveProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#16a34a,#22c55e);border-radius:99px;transition:width .25s ease"></div></div>
+        <div id="rqDriveProgressDetail" style="font-size:10px;line-height:1.5;margin-top:7px">Menunggu proses backup...</div>
+        <div id="rqDriveProgressLog" style="font-size:10px;line-height:1.6;margin-top:6px;max-height:105px;overflow:auto"></div>
+      </div>
+      <div id="rqDriveSuccessLocation" style="display:none;margin-top:9px;padding:10px;border:1px solid #86efac;border-radius:10px;background:#ecfdf5;color:#065f46;font-size:11px;line-height:1.6"></div>
+      <div style="font-size:10px;line-height:1.5;margin-top:7px">Folder Drive akan dibuat otomatis: <b>Backup Monitoring Tahfizh RQ Al-Khansa → tanggal backup → Data Aplikasi / Foto Bacaan / Foto Hafalan</b>. Backup memerlukan internet dan persetujuan akses Google Drive.</div>
+    </div>
+    <input id="rqOfflineRestoreInput" type="file" accept="application/json,.json">
+    <div id="rqOfflineHealth" class="rq-offline-health">Database lokal siap diperiksa.</div>
+  </div>
+</div></div>
 </section>
 
 <section id="section-ganti-file" class="hidden space-y-4">
@@ -8935,81 +9008,8 @@ ATURAN DATA INPUT DAN BACKUP:
 #rqOfflineRestoreInput{display:none}
 @media(max-width:640px){#rqOfflineCenter{right:8px;bottom:105px;width:calc(100vw - 16px)}}
 </style>
-<div id="rqOfflineCenter" aria-label="Pusat data offline">
-  <div class="rq-offline-card">
-    <div class="rq-offline-head">
-      <div class="rq-offline-title"><i class="fa-solid fa-shield-halved"></i> Data Offline</div>
-      <div style="display:flex;align-items:center;gap:6px">
-        <span class="rq-offline-badge">1 PERANGKAT</span>
-        <button type="button" id="rqOfflineCloseBtn" class="rq-offline-close" title="Tutup panel">×</button>
-      </div>
-    </div>
-    <div class="rq-offline-actions">
-      <button type="button" id="rqBackupBtn"><i class="fa-solid fa-download"></i> Backup Data</button>
-      <button type="button" id="rqRestoreBtn"><i class="fa-solid fa-upload"></i> Restore Data</button>
-      <button type="button" id="rqHealthBtn"><i class="fa-solid fa-heart-pulse"></i> Cek Database</button>
-      <button type="button" id="rqDiagBtn"><i class="fa-solid fa-stethoscope"></i> Diagnosa Sistem</button>
-      <button type="button" id="rqStorageCheckBtn"><i class="fa-solid fa-database"></i> Cek Storage</button>
-    </div>
-    <style>
-#rqSafetyBackupBox .rq-safety-title{color:#0f172a}
-#rqSafetyBackupBox .rq-safety-desc,#rqSafetyBackupBox .rq-safety-help{color:#475569}
-#rqSafetyBackupBox .rq-safety-option{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a;font-weight:900;cursor:pointer}
-#rqSafetyBackupBox .rq-safety-option input{width:18px;height:18px;accent-color:#0f766e;cursor:pointer}
-#rqSafetyBackupBox .rq-safety-option:has(input:checked){border-color:#0f766e;background:#ecfdf5;color:#065f46}
-html.dark #rqSafetyBackupBox{background:#0f172a !important;border-color:#334155 !important}
-html.dark #rqSafetyBackupBox .rq-safety-title{color:#f8fafc !important}
-html.dark #rqSafetyBackupBox .rq-safety-desc,html.dark #rqSafetyBackupBox .rq-safety-help{color:#cbd5e1 !important}
-html.dark #rqSafetyBackupBox .rq-safety-option{background:#1e293b;color:#f8fafc;border-color:#475569}
-html.dark #rqSafetyBackupBox .rq-safety-option:has(input:checked){background:#064e3b;color:#d1fae5;border-color:#10b981}
-html.dark #rqSafetyBackupBox #rqSafetyBackupInfo{color:#cbd5e1 !important}
-html.dark #rqSafetyBackupBox #rqSafetyBackupInfo b{color:#f8fafc !important}
-html.dark #rqSafetyBackupBox #rqSafetyBackupLocation{background:#064e3b !important;border-color:#047857 !important;color:#d1fae5 !important}
-html.dark #rqSafetyBackupBox #rqSafetyBackupLocation b{color:#ecfdf5 !important}
-</style>
-    <div id="rqSafetyBackupBox" style="margin-top:10px;padding:16px;border:2px solid #bfdbfe;border-radius:16px;background:#f8fafc">
-      <div class="rq-safety-title" style="font-weight:900;font-size:15px;margin-bottom:6px"><i class="fa-solid fa-shield-halved"></i> Backup Pengaman Otomatis</div>
-      <div class="rq-safety-desc" style="font-size:10px;font-weight:700;margin-bottom:10px">Opsional. Default OFF agar proses Ganti File tidak terhalang. Jika ON, backup dibuat sebelum tindakan yang didukung.</div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-        <label class="rq-safety-option">
-          <input id="rqSafetyBackupOn" name="rqSafetyBackupMode" type="radio" value="on">
-          <span>ON</span>
-        </label>
-        <label class="rq-safety-option">
-          <input id="rqSafetyBackupOff" name="rqSafetyBackupMode" type="radio" value="off">
-          <span>OFF</span>
-        </label>
-        <button type="button" id="rqSafetyBackupFolderBtn" style="padding:8px 11px;border-radius:10px;background:#0f766e;color:#fff;font-weight:900"><i class="fa-solid fa-folder-open"></i> Pilih Folder Simpan</button>
-        <button type="button" id="rqSafetyBackupResetFolderBtn" style="padding:8px 11px;border-radius:10px;background:#e2e8f0;color:#334155;font-weight:900"><i class="fa-solid fa-rotate-left"></i> Reset Folder</button>
-      </div>
-      <div id="rqSafetyBackupInfo" style="font-size:11px;line-height:1.6;color:#475569">Memuat pengaturan backup...</div>
-      <div id="rqSafetyBackupLocation" style="margin-top:8px;padding:9px 11px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:10px;line-height:1.55;color:#065f46">Lokasi penyimpanan: belum dipilih.</div>
-      <div class="rq-safety-help" style="margin-top:7px;font-size:10px">Jika ON, backup pengaman <b>disimpan langsung ke folder yang Anda pilih</b>, bukan ke folder Downloads. Nama folder akan ditampilkan di sini. Browser tidak mengizinkan aplikasi menampilkan alamat/path lengkap folder demi keamanan, tetapi file JSON benar-benar ditulis ke folder yang Anda pilih. Jika OFF, backup pengaman tidak dibuat. Pengaturan awal aplikasi adalah OFF.</div>
-    </div>
-    <div id="rqDriveBackupBox" style="margin-top:12px;padding:15px;border:2px solid #16a34a;border-radius:16px;background:#f0fdf4;color:#14532d">
-      <div style="font-weight:900;font-size:15px;margin-bottom:5px">☁️ Backup Google Drive</div>
-      <div style="font-size:11px;line-height:1.55;margin-bottom:10px">Backup data aplikasi dan foto koreksi Bacaan/Hafalan ke Google Drive. Penyimpanan lokal tetap menjadi penyimpanan utama.</div>
-      <label for="rqDriveClientId" style="display:block;font-size:11px;font-weight:900;margin-bottom:4px">Google OAuth Client ID</label>
-      <input id="rqDriveClientId" type="text" placeholder="Tempel OAuth Client ID dari Google Cloud" style="width:100%;padding:9px;border:1px solid #86efac;border-radius:9px;background:white;color:#0f172a;font-size:12px;margin-bottom:8px">
-      <div style="display:flex;flex-wrap:wrap;gap:7px">
-        <button type="button" id="rqDriveConnectBtn" style="padding:9px 12px;border-radius:9px;background:#2563eb;color:white;font-weight:900;font-size:12px">Hubungkan Google Drive</button>
-        <button type="button" id="rqDriveBackupBtn" style="padding:9px 12px;border-radius:9px;background:#15803d;color:white;font-weight:900;font-size:12px" disabled>Backup Data + Foto Sekarang</button>
-      </div>
-      <div id="rqDriveStatus" style="margin-top:9px;padding:9px;border-radius:9px;background:#dcfce7;color:#14532d;font-size:11px;line-height:1.5">Belum terhubung. Masukkan Client ID lalu hubungkan akun Google.</div>
-      <div id="rqDriveProgressBox" style="display:none;margin-top:10px;padding:11px;border:1px solid #86efac;border-radius:11px;background:#f0fdf4;color:#14532d">
-        <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:11px;font-weight:900"><span id="rqDriveProgressTitle">Menyiapkan backup</span><span id="rqDriveProgressPct" style="font-size:15px;font-variant-numeric:tabular-nums">0%</span></div>
-        <div style="height:11px;background:#d1fae5;border-radius:99px;overflow:hidden;margin-top:8px"><div id="rqDriveProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#16a34a,#22c55e);border-radius:99px;transition:width .25s ease"></div></div>
-        <div id="rqDriveProgressDetail" style="font-size:10px;line-height:1.5;margin-top:7px">Menunggu proses backup...</div>
-        <div id="rqDriveProgressLog" style="font-size:10px;line-height:1.6;margin-top:6px;max-height:105px;overflow:auto"></div>
-      </div>
-      <div id="rqDriveSuccessLocation" style="display:none;margin-top:9px;padding:10px;border:1px solid #86efac;border-radius:10px;background:#ecfdf5;color:#065f46;font-size:11px;line-height:1.6"></div>
-      <div style="font-size:10px;line-height:1.5;margin-top:7px">Folder Drive akan dibuat otomatis: <b>Backup Monitoring Tahfizh RQ Al-Khansa → tanggal backup → Data Aplikasi / Foto Bacaan / Foto Hafalan</b>. Backup memerlukan internet dan persetujuan akses Google Drive.</div>
-    </div>
-    <input id="rqOfflineRestoreInput" type="file" accept="application/json,.json">
-    <div id="rqOfflineHealth" class="rq-offline-health">Database lokal siap diperiksa.</div>
-  </div>
-</div>
-<button type="button" id="rqOfflineOpenBtn" class="rq-offline-open" title="Buka Data Offline" aria-label="Buka Data Offline"><i class="fa-solid fa-shield-halved"></i></button>
+
+
 <script>
 (function(){
   'use strict';
@@ -14169,4 +14169,219 @@ async function init(){await migrateLegacy();addPanels();addMenu();const ob=new M
   }
 </style>
 <!-- END RQ FIX -->
+
+
+
+<!-- RQ FIX: panel Backup tidak tampil saat awal membuka website -->
+<style id="rq-hide-backup-until-menu-open-v1">
+  /* Pusat Backup masih berada di body sebelum dipindahkan oleh script.
+     Sembunyikan pada fase awal agar tidak berkedip/menimpa halaman. */
+  body > #rqOfflineCenter,
+  body > #rqOfflineOpenBtn,
+  body > .rq-offline-open {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  /* Setelah dipindahkan ke section Backup, tampil hanya saat menu Backup aktif.
+     Section lain tetap tersembunyi melalui mekanisme tab bawaan aplikasi. */
+  #section-backup #rqOfflineCenter.rq-offline-in-backup {
+    display: block !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    right: auto !important;
+    bottom: auto !important;
+    z-index: auto !important;
+  }
+  #section-backup #rqOfflineOpenBtn,
+  #section-backup .rq-offline-open {
+    display: none !important;
+  }
+</style>
+<script id="rq-hide-backup-until-menu-open-v1-js">
+(function(){
+  function keepBackupInsideItsMenu(){
+    const center=document.getElementById('rqOfflineCenter');
+    const mount=document.getElementById('rqBackupMenuMount');
+    const section=document.getElementById('section-backup');
+    if(!center || !mount || !section) return;
+    // Jangan tampilkan panel selama proses awal. Reorganisasi menu asli
+    // akan memindahkannya ke mount yang hanya terlihat saat tab Backup dibuka.
+    if(center.parentElement!==mount){
+      center.style.setProperty('display','none','important');
+      if(document.readyState==='complete' || document.readyState==='interactive'){
+        mount.appendChild(center);
+        center.dataset.rqMoved='1';
+        center.classList.add('rq-offline-in-backup');
+        center.style.removeProperty('display');
+        center.style.setProperty('position','static','important');
+        center.style.setProperty('width','100%','important');
+        center.style.setProperty('max-width','none','important');
+        center.style.setProperty('margin','0','important');
+        center.style.setProperty('right','auto','important');
+        center.style.setProperty('bottom','auto','important');
+        center.style.setProperty('z-index','auto','important');
+      }
+    }
+  }
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded',keepBackupInsideItsMenu,{once:true});
+  }else{
+    keepBackupInsideItsMenu();
+  }
+})();
+</script>
+<!-- END RQ BACKUP INITIAL VISIBILITY FIX -->
+
+
+
+<!-- RQ FINAL BACKUP VISIBILITY: panel ditanam langsung di tab Backup, tidak pernah muncul saat boot -->
+<style id="rq-backup-only-when-tab-open-v2">
+  #rqOfflineCenter { display:none !important; }
+  #section-backup:not(.hidden) #rqOfflineCenter {
+    display:block !important;
+    visibility:visible !important;
+    position:static !important;
+    width:100% !important;
+    max-width:none !important;
+    margin:0 !important;
+    right:auto !important;
+    bottom:auto !important;
+    z-index:auto !important;
+  }
+  #rqOfflineOpenBtn, .rq-offline-open { display:none !important; }
+</style>
+<script id="rq-backup-only-when-tab-open-v2-js">
+(function(){
+  function syncBackupVisibility(){
+    const section=document.getElementById('section-backup');
+    const center=document.getElementById('rqOfflineCenter');
+    if(!section||!center)return;
+    const isOpen=!section.classList.contains('hidden');
+    center.style.setProperty('display',isOpen?'block':'none','important');
+    center.style.setProperty('position','static','important');
+    center.style.setProperty('width','100%','important');
+    center.style.setProperty('max-width','none','important');
+    center.style.setProperty('right','auto','important');
+    center.style.setProperty('bottom','auto','important');
+  }
+  const original=window.switchTab;
+  if(typeof original==='function'&&!original.__rqBackupVisibilityWrapped){
+    const wrapped=function(tabId){
+      const result=original.apply(this,arguments);
+      requestAnimationFrame(syncBackupVisibility);
+      return result;
+    };
+    wrapped.__rqBackupVisibilityWrapped=true;
+    window.switchTab=wrapped;
+  }
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded',syncBackupVisibility,{once:true});
+  }else syncBackupVisibility();
+  window.addEventListener('pageshow',syncBackupVisibility);
+})();
+</script>
+<!-- END RQ FINAL BACKUP VISIBILITY -->
+
+
+
+<!-- RQ DESKTOP INPUT + LIVE WA ALIGNMENT: sticky mulai dekat tepi atas viewport -->
+<style id="rq-desktop-input-wa-alignment-v1">
+  @media (min-width: 1024px) {
+    /* Susunan laptop: pencarian santri | form input | laporan WA. */
+    #section-setoran > div.grid {
+      display: grid !important;
+      grid-template-columns: 210px minmax(440px, 1fr) minmax(390px, 430px) !important;
+      align-items: start !important;
+      column-gap: 14px !important;
+      row-gap: 14px !important;
+    }
+
+    /* Perbaikan utama: jangan memakai tinggi seluruh header sebagai offset.
+       Header desktop ikut tergulir, sehingga offset lama membuat panel mulai
+       terlalu jauh di bawah layar. */
+    #santriKotakContainerWrapper,
+    #inlineWaReportPanel {
+      position: sticky !important;
+      top: 12px !important;
+      align-self: start !important;
+      max-height: calc(100vh - 24px) !important;
+      min-height: 0 !important;
+    }
+
+    /* Daftar hasil pencarian dapat digulir sendiri tanpa menggeser form/laporan. */
+    #santriKotakContainerWrapper {
+      z-index: 12 !important;
+      overflow: hidden !important;
+    }
+    #santriKotakContainer {
+      max-height: calc(100vh - 245px) !important;
+      min-height: 70px !important;
+      overflow-y: auto !important;
+      overscroll-behavior: contain;
+    }
+
+    /* Panel WA tetap terlihat sejajar dengan form saat halaman digulir.
+       Isi laporan dapat digulir di dalam panel jika lebih tinggi dari layar. */
+    #inlineWaReportPanel {
+      z-index: 11 !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+    }
+    #inlineWaReportPanel #inlineLiveWaContent {
+      min-height: 0 !important;
+    }
+    #inlineWaReportPanel #waMessagePreviewInline {
+      min-height: 260px !important;
+      max-height: 46vh !important;
+      height: 46vh !important;
+      resize: vertical !important;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    #section-setoran > div.grid {
+      grid-template-columns: 220px minmax(460px, 1fr) minmax(400px, 440px) !important;
+      column-gap: 16px !important;
+    }
+  }
+
+  @media (min-width: 1024px) and (max-width: 1199px) {
+    #section-setoran > div.grid {
+      grid-template-columns: 180px minmax(330px, 1fr) minmax(340px, 370px) !important;
+      column-gap: 10px !important;
+    }
+    #inlineWaReportPanel #waMessagePreviewInline {
+      min-height: 230px !important;
+      max-height: 40vh !important;
+      height: 40vh !important;
+    }
+  }
+
+  /* Tablet/HP tidak diubah: tetap satu kolom dan tidak sticky. */
+  @media (max-width: 1023px) {
+    #santriKotakContainerWrapper,
+    #inlineWaReportPanel {
+      position: static !important;
+      top: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    #santriKotakContainer {
+      max-height: 280px !important;
+    }
+    #inlineWaReportPanel #waMessagePreviewInline {
+      height: 360px !important;
+      max-height: none !important;
+    }
+  }
+</style>
+<!-- END RQ DESKTOP INPUT + LIVE WA ALIGNMENT -->
 
