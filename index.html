@@ -14083,3 +14083,90 @@ async function init(){await migrateLegacy();addPanels();addMenu();const ob=new M
 </script>
 <!-- END RQ FUNCTIONAL DAY/NIGHT MODE V2 -->
 
+
+
+<!-- RQ FIX: nama santri tidak menempel saat scroll + papan WA ikut tema malam -->
+<style id="rq-selected-name-and-wa-dark-fix-v1">
+  /* Nama santri terpilih menjadi bagian normal halaman, bukan sticky/fixed. */
+  .santri-name-sticky,
+  #santriSelectedSticky,
+  #selectedStudentSticky,
+  [id*="selectedStudentName"],
+  [id*="santriSelectedName"] {
+    position: static !important;
+    top: auto !important;
+    bottom: auto !important;
+    z-index: auto !important;
+    transform: none !important;
+  }
+  .santri-name-sticky {
+    isolation: auto !important;
+  }
+
+  /* Mode siang: papan WA tetap seperti tampilan terang semula. */
+  html:not(.dark) .wa-report-textarea {
+    color: #111827 !important;
+    background-color: #efeae2 !important;
+    border-color: #d8d0c7 !important;
+    caret-color: #111827 !important;
+  }
+
+  /* Mode malam: area teks/papan laporan WA ikut gelap, teks tetap terang. */
+  html.dark .wa-report-textarea,
+  html.dark #inlineWaReportPanel textarea,
+  html.dark #inlineWaReportPanel .wa-report-textarea {
+    color: #e5edf5 !important;
+    background: #111c2b !important;
+    background-image: none !important;
+    border: 1px solid #40536a !important;
+    caret-color: #e5edf5 !important;
+    color-scheme: dark !important;
+    box-shadow: none !important;
+  }
+  html.dark .wa-report-textarea::placeholder,
+  html.dark #inlineWaReportPanel textarea::placeholder {
+    color: #91a4b9 !important;
+  }
+  html.dark .wa-report-textarea::selection,
+  html.dark #inlineWaReportPanel textarea::selection {
+    color: #ffffff !important;
+    background: rgba(16,185,129,.38) !important;
+  }
+  html.dark .wa-report-textarea:focus,
+  html.dark #inlineWaReportPanel textarea:focus {
+    outline: 2px solid rgba(52,211,153,.35) !important;
+    border-color: #34d399 !important;
+  }
+
+  /* Bar laporan WA dan tombol-tombol di dalamnya tidak lagi memaksa warna terang. */
+  html.dark #inlineLiveReportBar {
+    background: #172334 !important;
+    color: #e5edf5 !important;
+    border: 1px solid #34465b !important;
+    box-shadow: none !important;
+  }
+  html.dark #inlineLiveReportBar button {
+    background: #24364b !important;
+    color: #e5edf5 !important;
+    border: 1px solid #40536a !important;
+    box-shadow: none !important;
+  }
+  html.dark #inlineLiveReportBar button:hover {
+    background: #30465e !important;
+  }
+
+  /* Panel laporan orang tua, tab WA personal/grup, dan kotak kontrol ikut tema gelap. */
+  html.dark #inlineWaReportPanel,
+  html.dark #inlineWaReportPanel .bg-white,
+  html.dark #inlineWaReportPanel [class*="bg-slate-50"],
+  html.dark #inlineWaReportPanel [class*="bg-gray-50"] {
+    background-color: #172334 !important;
+    color: #e5edf5 !important;
+    border-color: #34465b !important;
+  }
+  html.dark #inlineWaReportPanel button:not(.bg-emerald-600):not(.bg-emerald-700) {
+    border-color: #40536a !important;
+  }
+</style>
+<!-- END RQ FIX -->
+
