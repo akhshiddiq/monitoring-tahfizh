@@ -10643,150 +10643,13 @@ html.dark #rqSafetyBackupBox #rqSafetyBackupLocation b{color:#ecfdf5 !important}
 })();
 </script>
 
-<script id="rq-move-full-ganti-data-card-v2">
-(function(){
-  function rqMoveImportCardToNewMenu(){
-    const target=document.getElementById('rqMoveImportCardTarget');
-    const input=document.getElementById('rqOfflineCsvImportInput');
-    if(!target || !input || target.contains(input)) return;
-    // Pindahkan satu kartu Import CSV lengkap dari menu Data ke menu GANTI FILE.
-    // Ambil ancestor terdekat yang mencakup judul, operator/perangkat, pemilih file,
-    // tombol GANTI DATA, status, dan laporan impor; jangan memindahkan kartu lain.
-    let card=input.parentElement;
-    while(card && card!==document.body){
-      const text=(card.innerText||card.textContent||'');
-      const hasImportTitle=/Import CSV/.test(text);
-      const hasReplaceButton=[...card.querySelectorAll('button')].some(b=>(b.getAttribute('onclick')||'').includes('openOfflineCsvImport') && (b.getAttribute('onclick')||'').includes('replace'));
-      const hasOperator=!!card.querySelector('#rqImportOperatorName');
-      const hasInput=!!card.querySelector('#rqOfflineCsvImportInput');
-      if(hasImportTitle && hasReplaceButton && hasOperator && hasInput && card.classList.contains('space-y-2.5')) break;
-      card=card.parentElement;
-    }
-    if(card && card!==document.body){
-      target.appendChild(card);
-      card.classList.add('border-2','border-red-300','dark:border-red-900','rounded-2xl','p-3','bg-red-50/40','dark:bg-red-950/10');
-      const dataSection=document.getElementById('section-export');
-      // Hilangkan ruang kosong bekas kartu impor di menu Data, tanpa menghapus fungsi lain.
-      const importHeading=[...dataSection.querySelectorAll('div')].find(el=>el.children.length===0 && (el.textContent||'').trim()==='Import CSV');
-      if(importHeading && !target.contains(importHeading)) importHeading.closest('.p-3\.5')?.remove();
-      target.dataset.ready='1';
-    } else {
-      console.warn('Kartu GANTI DATA belum ditemukan; tidak menghapus elemen sumber.');
-    }
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',rqMoveImportCardToNewMenu,{once:true});
-  else rqMoveImportCardToNewMenu();
-  setTimeout(rqMoveImportCardToNewMenu,300);
-  setTimeout(rqMoveImportCardToNewMenu,1000);
-})();
-</script>
 
-<script id="rq-top-priority-cards-v1">
-(function(){
-  function placePriorityCards(){
-    // GANTI FILE: formulir CSV harus menjadi kartu pertama yang terlihat saat menu dibuka.
-    const gantiSection=document.getElementById('section-ganti-file');
-    const target=document.getElementById('rqMoveImportCardTarget');
-    if(gantiSection && target){
-      const card=target.firstElementChild;
-      if(card){
-        card.classList.add('rq-ganti-file-priority-card');
-        card.style.order='-1';
-        // Pindahkan kartu ke bagian paling atas, sebelum judul/pengantar menu.
-        if(card.parentElement===target){
-          gantiSection.insertBefore(card, gantiSection.firstElementChild);
-          target.remove();
-        }
-      }
-    }
-    // DATA: pindahkan kartu Download Semua Data CSV ke bagian paling atas menu Data.
-    const dataSection=document.getElementById('section-export');
-    if(dataSection){
-      const downloadBtn=dataSection.querySelector('button[onclick*="exportAllLocalDataToCsv"]');
-      if(downloadBtn){
-        let card=downloadBtn.closest('.p-3\\.5');
-        if(!card) card=downloadBtn.parentElement;
-        if(card && !card.classList.contains('rq-download-priority-card')){
-          card.classList.add('rq-download-priority-card');
-          card.style.order='-1';
-          dataSection.insertBefore(card, dataSection.firstElementChild);
-        }
-      }
-    }
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',placePriorityCards,{once:true});
-  else placePriorityCards();
-  // Re-apply after the existing import-card mover runs.
-  setTimeout(placePriorityCards,350);
-  setTimeout(placePriorityCards,1100);
-  document.addEventListener('click',function(e){
-    const tab=e.target.closest('[id^="btnTab-"]');
-    if(!tab) return;
-    const id=tab.id||'';
-    if(id.includes('ganti-file') || id.includes('export')){
-      setTimeout(function(){
-        const section=document.getElementById(id.includes('ganti-file')?'section-ganti-file':'section-export');
-        if(section) section.scrollIntoView({block:'start',behavior:'auto'});
-      },60);
-    }
-  });
-})();
-</script>
-<style id="rq-priority-card-styles">
-#section-ganti-file .rq-ganti-file-priority-card{width:100%;margin:0 0 12px!important;border:2px solid #dc2626!important;border-radius:16px!important;box-shadow:0 5px 18px rgba(220,38,38,.12)}
-#section-export .rq-download-priority-card{width:100%;margin:0 0 12px!important;border:2px solid #0284c7!important;border-radius:16px!important;box-shadow:0 5px 18px rgba(2,132,199,.12)}
-#section-export .rq-download-priority-card button{min-height:54px;font-size:14px}
-@media(max-width:640px){#section-ganti-file .rq-ganti-file-priority-card,#section-export .rq-download-priority-card{padding:12px!important}#section-ganti-file,#section-export{scroll-margin-top:12px}}
-</style>
 
-<script id="rq-force-ganti-file-card-top-v2">
-(function(){
-  function forceGantiCardTop(){
-    const section=document.getElementById('section-ganti-file');
-    if(!section) return;
-    const input=document.getElementById('rqOfflineCsvImportInput');
-    if(!input) return;
-    // Find the complete import panel (operator/device fields + CSV picker + large GANTI DATA button).
-    let card=input;
-    while(card.parentElement && card.parentElement!==section && card.parentElement!==document.body){
-      const p=card.parentElement;
-      const hasInput=!!p.querySelector('#rqOfflineCsvImportInput');
-      const hasOperator=!!p.querySelector('#rqImportOperatorName');
-      const hasReplace=[...p.querySelectorAll('button')].some(b=>/openOfflineCsvImport/.test(b.getAttribute('onclick')||''));
-      const hasTitle=/Import CSV/.test(p.innerText||'');
-      if(hasInput&&hasOperator&&hasReplace&&hasTitle){card=p;break;}
-      card=p;
-    }
-    if(!card || !card.querySelector || !card.querySelector('#rqOfflineCsvImportInput')) return;
-    // Make the full form the first element of the GANTI FILE menu, above its title/description.
-    if(card.parentElement!==section) section.insertBefore(card,section.firstElementChild);
-    else if(section.firstElementChild!==card) section.insertBefore(card,section.firstElementChild);
-    card.classList.add('rq-ganti-file-priority-card','border-2','border-red-600','rounded-2xl','p-3','sm:p-4');
-    card.style.width='100%';
-    card.style.order='-999';
-    card.style.background='rgba(254,242,242,.72)';
-    card.style.borderColor='#dc2626';
-    card.style.boxShadow='0 6px 20px rgba(220,38,38,.18)';
-    // Make the main GANTI DATA drop zone large and red.
-    [...card.querySelectorAll('button,[role="button"],label')].forEach(el=>{
-      const t=(el.innerText||el.textContent||'').trim().toUpperCase();
-      if(t.includes('GANTI DATA')){
-        el.style.background='#dc2626';el.style.color='#fff';el.style.borderColor='#f87171';
-        el.style.minHeight='150px';el.style.width='100%';el.style.borderRadius='16px';
-      }
-    });
-  }
-  function schedule(){forceGantiCardTop();setTimeout(forceGantiCardTop,150);setTimeout(forceGantiCardTop,500);setTimeout(forceGantiCardTop,1200);}
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});else schedule();
-  document.addEventListener('click',function(e){if(e.target.closest('#btnTab-ganti-file'))schedule();});
-})();
-</script>
-<style id="rq-force-ganti-file-card-top-v2-style">
-#section-ganti-file .rq-ganti-file-priority-card{display:block!important;width:100%!important;margin:0 0 14px!important;border:2px solid #dc2626!important;border-radius:16px!important;box-sizing:border-box}
-#section-ganti-file .rq-ganti-file-priority-card input,#section-ganti-file .rq-ganti-file-priority-card select{max-width:100%}
-#section-ganti-file .rq-ganti-file-priority-card [role="button"]{cursor:pointer}
-@media(max-width:640px){#section-ganti-file .rq-ganti-file-priority-card{padding:10px!important}#section-ganti-file .rq-ganti-file-priority-card button{max-width:100%}}
-</style>
+
+
+
+
+
 
 
 <!-- Perbaikan tampilan: sembunyikan hanya bar judul Live Laporan WA.
@@ -11580,6 +11443,14 @@ say('Alhamdulillah berhasil ter-backup di Google Drive. Data aplikasi: 1 file; F
 const appJsonInput=$('rqReplaceAppJson'),appJsonBtn=$('rqReplaceAppJsonBtn'),appJsonStatus=$('rqReplaceAppJsonStatus');
 const manifestInput=$('rqReplacePhotoManifest'),manifestBtn=$('rqReplacePhotoManifestBtn'),manifestStatus=$('rqReplacePhotoManifestStatus');
 function fileStatus(el,msg,bad=false){if(el){el.textContent=msg;el.style.color=bad?'#b91c1c':'#166534';}}
+// Parser lokal untuk menu GANTI FILE; tidak bergantung pada scope fitur lain.
+function safeParse(value,fallback=null){
+  try{return JSON.parse(value);}
+  catch(error){
+    console.error('Gagal membaca JSON pada menu GANTI FILE:',error);
+    return fallback;
+  }
+}
 async function readDriveImage(fileId){
   const res=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(fileId)+'?alt=media',{headers:{Authorization:'Bearer '+token}});
   if(!res.ok){let msg='Gagal mengambil foto dari Google Drive ('+res.status+').';try{const j=await res.json();msg=j.error?.message||msg}catch(_){}throw new Error(msg);}
