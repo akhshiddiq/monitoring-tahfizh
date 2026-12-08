@@ -8387,9 +8387,7 @@ html.dark #rqSafetyBackupBox #rqSafetyBackupLocation b{color:#ecfdf5 !important}
       <div style="display:flex;flex-wrap:wrap;gap:7px">
         <button type="button" id="rqDriveConnectBtn" style="padding:9px 12px;border-radius:9px;background:#2563eb;color:white;font-weight:900;font-size:12px">Hubungkan Google Drive</button>
         <button type="button" id="rqDriveBackupBtn" style="padding:9px 12px;border-radius:9px;background:#15803d;color:white;font-weight:900;font-size:12px" disabled>Backup Data + Foto Sekarang</button>
-        <button type="button" id="rqDriveSyncBtn" style="padding:9px 12px;border-radius:9px;background:#0f766e;color:white;font-weight:900;font-size:12px" disabled>SINKRON DARI GOOGLE DRIVE</button>
       </div>
-      <div id="rqDriveSyncInfo" style="display:none;margin-top:8px;padding:9px;border:1px solid #99f6e4;border-radius:9px;background:#ecfeff;color:#115e59;font-size:11px;line-height:1.5"></div>
       <div id="rqDriveStatus" style="margin-top:9px;padding:9px;border-radius:9px;background:#dcfce7;color:#14532d;font-size:11px;line-height:1.5">Belum terhubung. Masukkan Client ID lalu hubungkan akun Google.</div>
       <div id="rqDriveProgressBox" style="display:none;margin-top:10px;padding:11px;border:1px solid #86efac;border-radius:11px;background:#f0fdf4;color:#14532d">
         <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:11px;font-weight:900"><span id="rqDriveProgressTitle">Menyiapkan backup</span><span id="rqDriveProgressPct" style="font-size:15px;font-variant-numeric:tabular-nums">0%</span></div>
@@ -8411,6 +8409,12 @@ html.dark #rqSafetyBackupBox #rqSafetyBackupLocation b{color:#ecfdf5 !important}
     <h2 class="text-lg font-black text-red-700 dark:text-red-300"><i class="fa-solid fa-file-arrow-up mr-2"></i>GANTI FILE</h2>
     <p class="text-sm font-bold text-slate-600 dark:text-slate-300">Menu khusus untuk mengganti data menggunakan CSV. Pastikan file cadangan tersedia sebelum melanjutkan.</p>
     <div id="rqMoveImportCardTarget" class="space-y-3"></div>
+    <div class="rounded-2xl border-2 border-teal-300 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/20 p-4 space-y-3">
+      <div class="font-black text-teal-900 dark:text-teal-200"><i class="fa-solid fa-cloud-arrow-down mr-2"></i>SINKRON DARI GOOGLE DRIVE</div>
+      <p class="text-xs font-semibold text-slate-700 dark:text-slate-300">Gunakan tombol ini untuk mengambil backup terbaru dari Google Drive dan mengganti data lokal pada perangkat ini. Pastikan akun Google Drive sudah dihubungkan melalui menu Backup Data & Foto.</p>
+      <button type="button" id="rqDriveSyncBtn" style="width:100%;padding:12px 14px;border-radius:11px;background:#0f766e;color:white;font-weight:900;font-size:13px" disabled><i class="fa-solid fa-cloud-arrow-down mr-2"></i>SINKRON DARI GOOGLE DRIVE</button>
+      <div id="rqDriveSyncInfo" style="display:none;margin-top:8px;padding:9px;border:1px solid #99f6e4;border-radius:9px;background:#ecfeff;color:#115e59;font-size:11px;line-height:1.5"></div>
+    </div>
     <div class="mt-4 rounded-2xl border-2 border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/20 p-4 space-y-3">
       <div class="font-black text-emerald-900 dark:text-emerald-200"><i class="fa-solid fa-database mr-2"></i>1. GANTI DATA APLIKASI (JSON)</div>
       <p class="text-xs font-semibold text-slate-700 dark:text-slate-300">Pilih file <b>Backup-Data-Aplikasi-....json</b> dari Google Drive. Ini memulihkan data bacaan, hafalan, target, riwayat, dan pengaturan aplikasi.</p>
@@ -9301,7 +9305,8 @@ ATURAN DATA INPUT DAN BACKUP:
       for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('rq_'))snapshot[k]=localStorage.getItem(k);}
       try{
         for(const k of Object.keys(snapshot))localStorage.removeItem(k);
-        for(const [k,v] of Object.entries(obj.localStorage)){if(k.startsWith('rq_'))localStorage.setItem(k,String(v));}
+        for(const [k,v] of Object.entries(obj.localStorage)){if(k.startsWith('rq_')&&k!=='rq_undo_snapshots_v1')localStorage.setItem(k,String(v));}
+      try{localStorage.setItem('rq_undo_snapshots_v1','[]');}catch(_){}
       }catch(writeError){
         try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('rq_'))localStorage.removeItem(k);}for(const [k,v] of Object.entries(snapshot))localStorage.setItem(k,v);}catch(rollbackError){console.error('Rollback Restore JSON gagal:',rollbackError);}
         throw writeError;
@@ -11265,7 +11270,7 @@ async function driveFetch(url,options={}){const res=await fetch(url,{...options,
 async function createFolder(name,parent){const meta={name,mimeType:'application/vnd.google-apps.folder'};if(parent)meta.parents=[parent];return driveFetch('https://www.googleapis.com/drive/v3/files?fields=id,name,webViewLink',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(meta)});}
 async function getRootFolder(){const q=encodeURIComponent("name='Backup Monitoring Tahfizh RQ Al-Khansa' and mimeType='application/vnd.google-apps.folder' and trashed=false");const found=await driveFetch('https://www.googleapis.com/drive/v3/files?q='+q+'&spaces=drive&pageSize=10&fields=files(id,name,webViewLink)');if(found.files?.length)return found.files[0];return createFolder('Backup Monitoring Tahfizh RQ Al-Khansa',null);}
 async function uploadBlob(name,mime,blob,parent){const meta={name,mimeType:mime,parents:[parent]};const start=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':mime,'X-Upload-Content-Length':String(blob.size)},body:JSON.stringify(meta)});if(!start.ok){let e={};try{e=await start.json()}catch(_){}throw new Error(e?.error?.message||'Google Drive gagal menyiapkan unggahan ('+start.status+').');}const uploadUrl=start.headers.get('Location');if(!uploadUrl)throw new Error('Alamat unggah Google Drive tidak diterima browser.');const done=await fetch(uploadUrl,{method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':mime},body:blob});let result={};try{result=await done.json()}catch(_){}if(!done.ok)throw new Error(result?.error?.message||('Gagal mengunggah file ('+done.status+').'));return result;}
-function localSnapshot(){try{window.persistFormCache?.(true)}catch(_){}const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k)data[k]=localStorage.getItem(k)}return{format:'rq-al-khansa-google-drive-backup',version:2,createdAt:new Date().toISOString(),origin:location.origin,localStorage:data};}
+function localSnapshot(){try{window.persistFormCache?.(true)}catch(_){}const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k!=='rq_undo_snapshots_v1')data[k]=localStorage.getItem(k)}return{format:'rq-al-khansa-google-drive-backup',version:2,createdAt:new Date().toISOString(),origin:location.origin,localStorage:data};}
 function openCorrectionDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('rq_image_corrections_db',3);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('corrections'))db.createObjectStore('corrections',{keyPath:'id'});};req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains('corrections')){db.close();reject(new Error('Penyimpanan foto koreksi belum memiliki tabel corrections. Muat ulang aplikasi untuk memperbaiki skema.'));return;}resolve(db);};req.onerror=()=>reject(req.error||new Error('Tidak dapat membuka database foto koreksi.'));req.onblocked=()=>reject(new Error('Perbaikan database foto tertahan tab lain. Tutup tab aplikasi lain lalu coba lagi.'));});}
 async function getCorrections(){const db=await openCorrectionDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('corrections','readonly'),req=tx.objectStore('corrections').getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});}finally{db.close();}}
 function dataUrlBlob(dataUrl){if(dataUrl instanceof Blob)return dataUrl;const parts=String(dataUrl||'').split(',');if(parts.length<2)throw new Error('Format foto koreksi tidak valid.');const mime=(parts[0].match(/data:([^;]+)/)||[])[1]||'image/jpeg';const raw=atob(parts[1]);const arr=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);return new Blob([arr],{type:mime});}
@@ -11356,7 +11361,7 @@ async function syncFromDrive(){
       const image=await readDriveImage(item.driveFileId);
       restored.push({id:item.id,type:item.type,name:item.name||'',tanggal:item.tanggal||'',note:item.note||'',createdAt:item.createdAt||new Date().toISOString(),updatedAt:item.updatedAt||'',image});
     }
-    const localBefore={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith('rq_'))localBefore[k]=localStorage.getItem(k);}
+    const localBefore={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith('rq_')&&k!=='rq_undo_snapshots_v1')localBefore[k]=localStorage.getItem(k);}
     const currentCorrections=await getCorrections();
     const when=selected.run.createdTime?new Date(selected.run.createdTime).toLocaleString('id-ID'):'waktu tidak diketahui';
     const message='Backup ditemukan: '+selected.run.name+'\nDibuat: '+when+'\nData aplikasi: 1 file\nFoto Bacaan/Hafalan: '+restored.length+'\n\nSebelum mengganti data, sistem akan mengunduh backup pengaman lokal. Lanjutkan sinkronisasi?';
@@ -11364,7 +11369,9 @@ async function syncFromDrive(){
     savePreSyncSafety(localBefore,currentCorrections);
     try{
       for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('rq_'))localStorage.removeItem(k);}
-      for(const [k,v] of Object.entries(app.localStorage)){if(k.startsWith('rq_'))localStorage.setItem(k,String(v));}
+      // Snapshot Undo berukuran besar dan hanya berlaku untuk perangkat ini. Jangan pernah dipulihkan dari Drive.
+      for(const [k,v] of Object.entries(app.localStorage)){if(k.startsWith('rq_')&&k!=='rq_undo_snapshots_v1')localStorage.setItem(k,String(v));}
+      try{localStorage.setItem('rq_undo_snapshots_v1','[]');}catch(_){}
       await replaceCorrectionRecords(restored);
     }catch(e){
       for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('rq_'))localStorage.removeItem(k);}
@@ -11401,7 +11408,8 @@ appJsonBtn?.addEventListener('click',async()=>{
     const previous={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith('rq_'))previous[k]=localStorage.getItem(k);}
     try{
       for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('rq_'))localStorage.removeItem(k);}
-      for(const [k,v] of Object.entries(obj.localStorage)){if(k.startsWith('rq_'))localStorage.setItem(k,String(v));}
+      for(const [k,v] of Object.entries(obj.localStorage)){if(k.startsWith('rq_')&&k!=='rq_undo_snapshots_v1')localStorage.setItem(k,String(v));}
+      try{localStorage.setItem('rq_undo_snapshots_v1','[]');}catch(_){}
     }catch(e){
       for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('rq_'))localStorage.removeItem(k);}
       for(const [k,v] of Object.entries(previous))localStorage.setItem(k,v);
