@@ -2676,6 +2676,43 @@
 
             (window.santriList || []).forEach(s => {
                 const name = escapeKey(s.name);
+                // Saat backup/restore, riwayat terbaru menjadi sumber kebenaran
+                // untuk SEMUA kolom Input. Bersihkan slot lama agar pilihan ke-2/3
+                // yang sudah tidak ada di riwayat tidak tertinggal dari perangkat lama.
+                if (forceOverwrite) {
+                    configs.forEach(cfg => {
+                        const prefix = `${name}_${cfg.category}_`;
+                        Object.keys(window.localFormCache || {}).forEach(key => {
+                            if (!key.startsWith(prefix)) return;
+                            const field = key.slice(prefix.length);
+                            if (/^(?:mode|surah|surah_search|iqro|start|end)_\d+$/.test(field) ||
+                                field === 'progress_status') delete window.localFormCache[key];
+                        });
+                        [cfg.statusKey, cfg.catTypeKey, cfg.catDescKey].forEach(field => delete window.localFormCache[`${name}_${field}`]);
+                        s[cfg.detailKey] = '';
+                        s[cfg.dateKey] = '';
+                        s[cfg.statKey] = '';
+                        s[cfg.catKey] = '';
+                        s[cfg.slotsKey] = [];
+                        [2,3].forEach(slot => { window.activeSlotState[`${name}_${cfg.category}_slot_${slot}`] = false; });
+                    });
+                    s.lastTugas = '';
+                    s.lastTugasDate = '';
+                    s.cloudTugCat = '';
+                    delete window.localFormCache[`${name}_tug_detail`];
+                    delete window.localFormCache[`${name}_tug_cat`];
+                }
+                let newestOverall = null;
+                const allStudentRows = Object.values(histories).flat().filter(item => String(item?.name || '').trim().toLowerCase() === name.toLowerCase());
+                const historyTime = item => {
+                    const raw = Number(item?.rawTime);
+                    if (Number.isFinite(raw) && raw > 0) return raw;
+                    const parsedTimestamp = Date.parse(String(item?.timestamp || ''));
+                    if (Number.isFinite(parsedTimestamp)) return parsedTimestamp;
+                    const parsedDate = Date.parse(String(item?.tanggal || ''));
+                    return Number.isFinite(parsedDate) ? parsedDate : 0;
+                };
+                newestOverall = allStudentRows.reduce((best, item) => !best || historyTime(item) >= historyTime(best) ? item : best, null);
                 configs.forEach(cfg => {
                     const matches = cfg.history.filter(item => String(item?.name || '').trim().toLowerCase() === name.toLowerCase());
                     const historyTime = item => {
@@ -2734,15 +2771,19 @@
                     });
                 });
 
-                const latestTugas = histories.tugas.find(item => String(item?.name || '').toLowerCase() === name.toLowerCase());
+                const latestTugas = histories.tugas
+                    .filter(item => String(item?.name || '').trim().toLowerCase() === name.toLowerCase())
+                    .sort((a,b) => historyTime(b) - historyTime(a))[0] || null;
                 if (latestTugas) {
-                    s.lastTugas = latestTugas.detail || s.lastTugas || '-';
-                    s.lastTugasDate = latestTugas.tanggal || s.lastTugasDate || '';
-                    s.cloudTugCat = latestTugas.catatan || s.cloudTugCat || '';
+                    s.lastTugas = latestTugas.detail || '';
+                    s.lastTugasDate = latestTugas.tanggal || '';
+                    s.cloudTugCat = latestTugas.catatan || '';
                     setIfMissing(`${name}_tug_detail`, latestTugas.detail || '');
                     setIfMissing(`${name}_tug_cat`, latestTugas.catatan || '');
-                    if (latestTugas.tanggal) setIfMissing(`tgl_${name}`, latestTugas.tanggal);
                 }
+                // Tanggal di kartu Input adalah tanggal aktivitas paling baru
+                // dari empat jenis input, bukan tanggal hari ini atau urutan kategori.
+                if (newestOverall?.tanggal) setIfMissing(`tgl_${name}`, newestOverall.tanggal);
             });
 
             window.persistFormCache(true);
@@ -2902,7 +2943,7 @@
 
                         <div class="p-4 sm:p-5 space-y-4">
                             <div class="flex items-center justify-end text-xs sm:text-sm font-bold text-slate-500 bg-slate-100 dark:bg-slate-900 p-3.5 rounded-2xl">
-                                <input type="hidden" id="tgl_${s.name}" value="${todayStr}">
+                                <input type="hidden" id="tgl_${s.name}" value="${window.getFormCache(`tgl_${s.name}`, todayStr)}">
                                 <span class="text-emerald-700 dark:text-emerald-400 font-black">Form Input Setoran</span>
                             </div>
 
@@ -4718,8 +4759,9 @@
                     localStorage.setItem('rq_version_operator_name', val);
                     localStorage.setItem('rq_import_operator_name', val);
                 }
-                // Ambil snapshot terbaru dari form yang sedang tampil sebelum membuat backup.
-                // Jalankan penyimpanan cache resmi terlebih dahulu, lalu lengkapi field yang sedang aktif.
+                // Sinkronkan semua kolom Input dari riwayat paling baru terlebih dahulu,
+                // lalu simpan juga perubahan form yang sedang tampil sebelum membuat backup.
+                try { window.hydrateInputFormsFromHistory?.(true); } catch (historyError) { console.warn('Sinkronisasi riwayat ke Kolom Input sebelum backup CSV:',historyError); }
                 try { await Promise.resolve(window.persistFormCache?.(true)); } catch (cacheError) { console.warn('persistFormCache sebelum backup:',cacheError); }
                 try {
                     const cache = (window.localFormCache && typeof window.localFormCache === 'object')
@@ -5776,6 +5818,8 @@
         // ============================================================
         window.exportRekapanSemuaSantriExcel = function() {
             try {
+                // Pastikan lembar Kolom Input sama dengan riwayat terbaru.
+                try { window.hydrateInputFormsFromHistory?.(true); window.persistFormCache?.(true); } catch(e) { console.warn('Sinkronisasi Kolom Input sebelum Excel:',e); }
                 const escXml = (v) => String(v ?? '')
                     .replace(/&/g,'&amp;').replace(/</g,'&lt;')
                     .replace(/>/g,'&gt;').replace(/"/g,'&quot;')
@@ -9270,7 +9314,8 @@ ATURAN DATA INPUT DAN BACKUP:
 
   backupBtn?.addEventListener('click',()=>{
     try{
-      // PATCH: pastikan state Kolom Input tersimpan sinkron sebelum backup dibuat.
+      // Sinkronkan semua kolom Input dari riwayat terbaru sebelum backup.
+      try{ window.hydrateInputFormsFromHistory?.(true); }catch(e){ console.warn('Sinkronisasi Kolom Input sebelum backup:',e); }
       try{ window.persistFormCache?.(true); }catch(_){}
       const c=collect();
       const payload={
@@ -11270,7 +11315,7 @@ async function driveFetch(url,options={}){const res=await fetch(url,{...options,
 async function createFolder(name,parent){const meta={name,mimeType:'application/vnd.google-apps.folder'};if(parent)meta.parents=[parent];return driveFetch('https://www.googleapis.com/drive/v3/files?fields=id,name,webViewLink',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(meta)});}
 async function getRootFolder(){const q=encodeURIComponent("name='Backup Monitoring Tahfizh RQ Al-Khansa' and mimeType='application/vnd.google-apps.folder' and trashed=false");const found=await driveFetch('https://www.googleapis.com/drive/v3/files?q='+q+'&spaces=drive&pageSize=10&fields=files(id,name,webViewLink)');if(found.files?.length)return found.files[0];return createFolder('Backup Monitoring Tahfizh RQ Al-Khansa',null);}
 async function uploadBlob(name,mime,blob,parent){const meta={name,mimeType:mime,parents:[parent]};const start=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':mime,'X-Upload-Content-Length':String(blob.size)},body:JSON.stringify(meta)});if(!start.ok){let e={};try{e=await start.json()}catch(_){}throw new Error(e?.error?.message||'Google Drive gagal menyiapkan unggahan ('+start.status+').');}const uploadUrl=start.headers.get('Location');if(!uploadUrl)throw new Error('Alamat unggah Google Drive tidak diterima browser.');const done=await fetch(uploadUrl,{method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':mime},body:blob});let result={};try{result=await done.json()}catch(_){}if(!done.ok)throw new Error(result?.error?.message||('Gagal mengunggah file ('+done.status+').'));return result;}
-function localSnapshot(){try{window.persistFormCache?.(true)}catch(_){}const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k!=='rq_undo_snapshots_v1')data[k]=localStorage.getItem(k)}return{format:'rq-al-khansa-google-drive-backup',version:2,createdAt:new Date().toISOString(),origin:location.origin,localStorage:data};}
+function localSnapshot(){try{window.hydrateInputFormsFromHistory?.(true)}catch(e){console.warn('Sinkronisasi Kolom Input sebelum backup Google Drive:',e)}try{window.persistFormCache?.(true)}catch(_){}const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k!=='rq_undo_snapshots_v1')data[k]=localStorage.getItem(k)}return{format:'rq-al-khansa-google-drive-backup',version:2,createdAt:new Date().toISOString(),origin:location.origin,localStorage:data};}
 function openCorrectionDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('rq_image_corrections_db',3);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('corrections'))db.createObjectStore('corrections',{keyPath:'id'});};req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains('corrections')){db.close();reject(new Error('Penyimpanan foto koreksi belum memiliki tabel corrections. Muat ulang aplikasi untuk memperbaiki skema.'));return;}resolve(db);};req.onerror=()=>reject(req.error||new Error('Tidak dapat membuka database foto koreksi.'));req.onblocked=()=>reject(new Error('Perbaikan database foto tertahan tab lain. Tutup tab aplikasi lain lalu coba lagi.'));});}
 async function getCorrections(){const db=await openCorrectionDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('corrections','readonly'),req=tx.objectStore('corrections').getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});}finally{db.close();}}
 function dataUrlBlob(dataUrl){if(dataUrl instanceof Blob)return dataUrl;const parts=String(dataUrl||'').split(',');if(parts.length<2)throw new Error('Format foto koreksi tidak valid.');const mime=(parts[0].match(/data:([^;]+)/)||[])[1]||'image/jpeg';const raw=atob(parts[1]);const arr=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);return new Blob([arr],{type:mime});}
