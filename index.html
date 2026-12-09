@@ -1,4 +1,4 @@
-<!-- Target UI: panel target lama disembunyikan; fungsi penyimpanan lama dipertahankan sementara demi kompatibilitas data. -->
+f<!-- Target UI: panel target lama disembunyikan; fungsi penyimpanan lama dipertahankan sementara demi kompatibilitas data. -->
 <!-- V33 FIX: Target Muroja'ah Juz otomatis memakai pemetaan Juz, bukan nomor surat. -->
 <!DOCTYPE html>
 <html lang="id" class="h-full">
@@ -2715,7 +2715,12 @@
                     setIfMissing(`${name}_${cfg.catTypeKey}`, catType);
                     setIfMissing(`${name}_${cfg.catDescKey}`, catDesc);
 
-                    if (latest.tanggal) setIfMissing(`tgl_${name}`, latest.tanggal);
+                    // Tanggal Input yang dipilih operator harus dipertahankan.
+                    // Riwayat hanya mengisi tanggal jika cache tanggal belum ada.
+                    const dateCacheKey = `tgl_${name}`;
+                    if (latest.tanggal && (window.localFormCache[dateCacheKey] === undefined || window.localFormCache[dateCacheKey] === '')) {
+                        window.localFormCache[dateCacheKey] = String(latest.tanggal);
+                    }
 
                     slots.slice(0, 3).forEach((slotData, idx) => {
                         const slot = idx + 1;
@@ -2741,7 +2746,10 @@
                     s.cloudTugCat = latestTugas.catatan || s.cloudTugCat || '';
                     setIfMissing(`${name}_tug_detail`, latestTugas.detail || '');
                     setIfMissing(`${name}_tug_cat`, latestTugas.catatan || '');
-                    if (latestTugas.tanggal) setIfMissing(`tgl_${name}`, latestTugas.tanggal);
+                    const dateCacheKey = `tgl_${name}`;
+                    if (latestTugas.tanggal && (window.localFormCache[dateCacheKey] === undefined || window.localFormCache[dateCacheKey] === '')) {
+                        window.localFormCache[dateCacheKey] = String(latestTugas.tanggal);
+                    }
                 }
             });
 
@@ -11285,7 +11293,7 @@ async function driveFetch(url,options={}){const res=await fetch(url,{...options,
 async function createFolder(name,parent){const meta={name,mimeType:'application/vnd.google-apps.folder'};if(parent)meta.parents=[parent];return driveFetch('https://www.googleapis.com/drive/v3/files?fields=id,name,webViewLink',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(meta)});}
 async function getRootFolder(){const q=encodeURIComponent("name='Backup Monitoring Tahfizh RQ Al-Khansa' and mimeType='application/vnd.google-apps.folder' and trashed=false");const found=await driveFetch('https://www.googleapis.com/drive/v3/files?q='+q+'&spaces=drive&pageSize=10&fields=files(id,name,webViewLink)');if(found.files?.length)return found.files[0];return createFolder('Backup Monitoring Tahfizh RQ Al-Khansa',null);}
 async function uploadBlob(name,mime,blob,parent){const meta={name,mimeType:mime,parents:[parent]};const start=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':mime,'X-Upload-Content-Length':String(blob.size)},body:JSON.stringify(meta)});if(!start.ok){let e={};try{e=await start.json()}catch(_){}throw new Error(e?.error?.message||'Google Drive gagal menyiapkan unggahan ('+start.status+').');}const uploadUrl=start.headers.get('Location');if(!uploadUrl)throw new Error('Alamat unggah Google Drive tidak diterima browser.');const done=await fetch(uploadUrl,{method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':mime},body:blob});let result={};try{result=await done.json()}catch(_){}if(!done.ok)throw new Error(result?.error?.message||('Gagal mengunggah file ('+done.status+').'));return result;}
-function localSnapshot(){try{window.hydrateInputFormsFromHistory?.(true)}catch(e){console.warn('Sinkronisasi cache dari riwayat sebelum backup:',e)}try{window.persistFormCache?.(true)}catch(e){console.warn('Penyimpanan cache sebelum backup:',e)}const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k!=='rq_undo_snapshots_v1')data[k]=localStorage.getItem(k)}return{format:'rq-al-khansa-google-drive-backup',version:2,createdAt:new Date().toISOString(),origin:location.origin,localStorage:data};}
+function localSnapshot(){try{window.hydrateInputFormsFromHistory?.(true)}catch(e){console.warn('Sinkronisasi cache dari riwayat sebelum backup:',e)}try{const cache=window.localFormCache&&typeof window.localFormCache==='object'?window.localFormCache:{};document.querySelectorAll('input[id],select[id],textarea[id]').forEach(el=>{if(!el.id||el.type==='file'||el.type==='button'||el.type==='submit')return;cache[el.id]=(el.type==='checkbox'||el.type==='radio')?(el.checked?(el.value||'1'):''):String(el.value??'');});window.localFormCache=cache;localStorage.setItem('rq_form_input_state_v1',JSON.stringify(cache));}catch(e){console.warn('Pengambilan nilai form/tanggal sebelum backup:',e)}try{window.persistFormCache?.(true)}catch(e){console.warn('Penyimpanan cache sebelum backup:',e)}const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k!=='rq_undo_snapshots_v1')data[k]=localStorage.getItem(k)}return{format:'rq-al-khansa-google-drive-backup',version:2,createdAt:new Date().toISOString(),origin:location.origin,localStorage:data};}
 function openCorrectionDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('rq_image_corrections_db',3);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('corrections'))db.createObjectStore('corrections',{keyPath:'id'});};req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains('corrections')){db.close();reject(new Error('Penyimpanan foto koreksi belum memiliki tabel corrections. Muat ulang aplikasi untuk memperbaiki skema.'));return;}resolve(db);};req.onerror=()=>reject(req.error||new Error('Tidak dapat membuka database foto koreksi.'));req.onblocked=()=>reject(new Error('Perbaikan database foto tertahan tab lain. Tutup tab aplikasi lain lalu coba lagi.'));});}
 async function getCorrections(){const db=await openCorrectionDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('corrections','readonly'),req=tx.objectStore('corrections').getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});}finally{db.close();}}
 function dataUrlBlob(dataUrl){if(dataUrl instanceof Blob)return dataUrl;const parts=String(dataUrl||'').split(',');if(parts.length<2)throw new Error('Format foto koreksi tidak valid.');const mime=(parts[0].match(/data:([^;]+)/)||[])[1]||'image/jpeg';const raw=atob(parts[1]);const arr=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);return new Blob([arr],{type:mime});}
@@ -11552,6 +11560,31 @@ connectBtn.addEventListener('click',connect);backupBtn.addEventListener('click',
   if(document.body) start(); else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
 </script>
+
+<script id="rq-persist-input-date-and-form-v1">
+(function(){
+  'use strict';
+  function saveField(el){
+    if(!el||!el.id||!(/^(date|datetime-local)$/.test(el.type||'')||/^tgl_/.test(el.id)))return;
+    try{
+      window.localFormCache=window.localFormCache&&typeof window.localFormCache==='object'?window.localFormCache:{};
+      window.localFormCache[el.id]=String(el.value??'');
+      window.persistFormCache?.(true);
+    }catch(err){console.warn('Tanggal Input belum dapat disimpan:',err);}
+  }
+  document.addEventListener('input',e=>saveField(e.target),true);
+  document.addEventListener('change',e=>saveField(e.target),true);
+  // Pastikan tanggal tersembunyi per santri yang sedang aktif ikut masuk cache.
+  document.addEventListener('rq:input-ready',()=>{
+    document.querySelectorAll('input[id^="tgl_"]').forEach(saveField);
+  });
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{
+    document.querySelectorAll('input[id^="tgl_"]').forEach(saveField);
+  },{once:true});
+  else document.querySelectorAll('input[id^="tgl_"]').forEach(saveField);
+})();
+</script>
+
 </body>
 
 <script>
@@ -14496,11 +14529,28 @@ async function init(){await migrateLegacy();addPanels();addMenu();const ob=new M
 <script id="rq-sync-all-input-columns-v1">
 (function(){
   'use strict';
+  let toastTimer=null;
+  function showToast(message,isError=false){
+    let toast=document.getElementById('rqSyncAllInputToast');
+    if(!toast){
+      toast=document.createElement('div');toast.id='rqSyncAllInputToast';
+      toast.setAttribute('role','status');toast.setAttribute('aria-live','polite');
+      toast.style.cssText='position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%) translateY(-12px);z-index:999999;width:min(92vw,520px);padding:13px 16px;border-radius:14px;box-shadow:0 12px 35px rgba(0,0,0,.22);font:700 13px/1.45 system-ui,sans-serif;opacity:0;transition:opacity .25s ease,transform .25s ease;pointer-events:none;text-align:center;';
+      document.body.appendChild(toast);
+    }
+    toast.textContent=message;
+    toast.style.background=isError?'#fee2e2':'#ccfbf1';
+    toast.style.color=isError?'#991b1b':'#115e59';
+    toast.style.border='1px solid '+(isError?'#fca5a5':'#5eead4');
+    toast.style.opacity='1';toast.style.transform='translateX(-50%) translateY(0)';
+    if(toastTimer)clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>{toast.style.opacity='0';toast.style.transform='translateX(-50%) translateY(-12px)';},3800);
+  }
   function init(){
     const btn=document.getElementById('rqSyncAllInputBtn');
     const status=document.getElementById('rqSyncAllInputStatus');
     if(!btn||btn.dataset.bound==='1')return;
-    btn.dataset.bound='1';
+    btn.disabled=false;btn.removeAttribute('disabled');btn.dataset.bound='1';
     btn.addEventListener('click',function(){
       if(btn.disabled)return;
       const old=btn.innerHTML;
@@ -14521,9 +14571,11 @@ async function init(){await migrateLegacy();addPanels();addMenu();const ob=new M
         window.renderLaporanSantriPekan?.();
         const now=new Date().toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
         if(status)status.textContent='Berhasil menyinkronkan kolom Input berdasarkan riwayat untuk '+total+' santri. Terakhir: '+now+'.';
+        showToast('Sinkronisasi berhasil! Kolom Input '+total+' santri sudah mengikuti riwayat terakhir.');
       }catch(err){
         console.error('Sinkronisasi semua kolom Input gagal:',err);
         if(status)status.textContent='Sinkronisasi gagal: '+(err?.message||String(err));
+        showToast('Sinkronisasi gagal: '+(err?.message||String(err)),true);
       }finally{
         btn.disabled=false;
         btn.innerHTML=old;
