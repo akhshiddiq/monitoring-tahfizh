@@ -3800,7 +3800,7 @@ f<!-- Target UI: panel target lama disembunyikan; fungsi penyimpanan lama dipert
             // target ditempatkan tepat setelah bagian yang bersangkutan:
             // Hafalan -> Target Hafalan, Muroja'ah -> Target Muroja'ah.
             // Target lama tetap dipertahankan di penyimpanan untuk kompatibilitas, tetapi tidak ditampilkan dalam laporan baru.
-            const includeTargetInLiveTab1 = localStorage.getItem('rq_inline_live_tab1_include_target') === '1';
+            const includeTargetInLiveTab1 = localStorage.getItem('rq_inline_live_tab1_include_target') !== '0';
             // Live WA memakai fungsi laporan target yang sama dengan laporan personal/grup,
             // agar target yang disimpan pada sistem target baru tampil konsisten.
             const targetHafalanLive = (() => {
@@ -12806,9 +12806,20 @@ connectBtn.addEventListener('click',connect);backupBtn.addEventListener('click',
  const dateFmt=v=>{if(!v)return '';const d=new Date(String(v)+'T00:00:00');if(Number.isNaN(d.getTime()))return '';return `${d.getDate()} ${['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][d.getMonth()]}`};
  function targetRows(type,name){
    const db=read(),cat=type==='hafalan'?'haf':'mur',out=[];
+   const wanted=norm(name);
    for(let slot=1;slot<=3;slot++){
-     const t=db[`${cat}|${name}|${slot}`];
-     if(!t||!String(t.surah||'').trim()||!Number.isInteger(Number(t.ayat))||Number(t.ayat)<1)continue;
+     // Utamakan key persis, lalu cari key berdasarkan nama santri yang dinormalisasi.
+     // Ini menjaga target tetap terbaca jika ada perbedaan spasi/apostrof/nama dari master.
+     let t=db[`${cat}|${name}|${slot}`];
+     if(!t){
+       const prefix=cat+'|';
+       for(const [key,value] of Object.entries(db)){
+         if(!key.startsWith(prefix)||!key.endsWith('|'+slot))continue;
+         const storedName=key.slice(prefix.length, key.length-(String(slot).length+1));
+         if(norm(storedName)===wanted){t=value;break;}
+       }
+     }
+     if(!t||t.rqResetInactive===true||!String(t.surah||'').trim()||!Number.isInteger(Number(t.ayat))||Number(t.ayat)<1)continue;
      out.push({...t,slot,category:type,surah:String(t.surah).trim(),ayat:Number(t.ayat)});
    }
    return out;
@@ -14872,3 +14883,55 @@ async function init(){await migrateLegacy();addPanels();addMenu();const ob=new M
 })();
 </script>
 <!-- END PATCH BACKUP DRAFT TARGET FORM v1 -->
+
+
+<!-- PATCH WA PERSONAL TARGET SYNC v2: gunakan target kanonis dari kartu Target Hafalan/Muroja'ah. -->
+<script id="rq-wa-personal-target-sync-v2">
+(function(){
+  'use strict';
+  const STORE='rq_slot_targets_v1';
+  const norm=v=>String(v??'').trim().toLowerCase().replace(/[’‘`´]/g,"'").replace(/\s+/g,' ');
+  const read=()=>{try{const x=JSON.parse(localStorage.getItem(STORE)||'{}');return x&&typeof x==='object'?x:{}}catch(_){return {}}};
+  function canonicalText(type,name){
+    try{
+      if(typeof window.getTargetReportText==='function'){
+        const text=window.getTargetReportText(type,name);
+        if(text)return text;
+      }
+      const cat=type==='hafalan'?'haf':'mur',db=read(),wanted=norm(name),parts=[];
+      for(let slot=1;slot<=3;slot++){
+        let item=db[`${cat}|${name}|${slot}`];
+        if(!item){for(const [key,value] of Object.entries(db)){
+          if(!key.startsWith(cat+'|')||!key.endsWith('|'+slot))continue;
+          const stored=key.slice(4,-(String(slot).length+1));
+          if(norm(stored)===wanted){item=value;break;}
+        }}
+        if(!item||item.rqResetInactive===true)continue;
+        const surah=String(item.surah||'').trim(),ayat=Number(item.ayat);
+        if(!surah||!Number.isInteger(ayat)||ayat<1)continue;
+        const date=v=>{if(!v)return '';const d=new Date(String(v)+'T00:00:00');return Number.isNaN(d.getTime())?String(v):`${d.getDate()} ${['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][d.getMonth()]}`};
+        const label=type==='hafalan'?'Hafalan':'Muroja’ah';
+        parts.push(`🎯 *Target ${label} Ananda*\n📖 ${surah} ayat 1–${ayat}${item.mulai||item.selesai?`\n📅 Tanggal target: ${date(item.mulai)||item.mulai||'-'} s.d. ${date(item.selesai)||item.selesai||'-'}`:''}`);
+      }
+      return parts.join('\n\n');
+    }catch(e){console.warn('Pembacaan target WA personal gagal:',e);return '';}
+  }
+  window.getTargetReportBlock=function(name){
+    const parts=[canonicalText('hafalan',name),canonicalText('murojaah',name)].filter(Boolean);
+    return parts.length?`🎯 *Target & Perkembangan:*\n${parts.join('\n\n')}`:'';
+  };
+  function refresh(){
+    try{if(localStorage.getItem('rq_inline_live_tab1_include_target')===null)localStorage.setItem('rq_inline_live_tab1_include_target','1');}catch(_){}
+    try{window.generateWaReport?.();}catch(e){console.warn('Refresh WA personal target gagal:',e);}
+    try{window.generateClassReport?.();}catch(_){}
+  }
+  // Simpan target dilakukan pada perangkat yang sama; event storage saja tidak cukup.
+  document.addEventListener('click',event=>{
+    if(event.target?.closest?.('.rq-st-save'))setTimeout(refresh,80);
+  },true);
+  window.addEventListener('storage',event=>{if(event.key===STORE)refresh();});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(refresh,180),{once:true});
+  else setTimeout(refresh,180);
+})();
+</script>
+<!-- END PATCH WA PERSONAL TARGET SYNC v2 -->
