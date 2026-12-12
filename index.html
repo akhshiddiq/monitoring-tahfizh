@@ -3560,9 +3560,10 @@ f<!-- Target UI: panel target lama disembunyikan; fungsi penyimpanan lama dipert
 
             localStorage.setItem('rq_history_rekapan', JSON.stringify(rekapanList));
             window.renderSantriCardsAndTable();
-            // Langsung segarkan Live Laporan WA Personal dari histori lokal terbaru.
-            // Tidak mengubah proses simpan/history; hanya memperbarui tampilan laporan.
+            // Segarkan kedua laporan setelah input benar-benar tersimpan.
+            // Render laporan hanya membaca histori; tidak menambah entri baru.
             try { window.generateWaReport?.(); } catch (_) {}
+            try { window.generateClassReport?.(); } catch (_) {}
         };
 
         // --- UPDATE: Materi & Materi Tambahan otomatis masuk ke WA Personal/Grup jika terisi ---
@@ -14993,56 +14994,3 @@ async function init(){await migrateLegacy();addPanels();addMenu();const ob=new M
 })();
 </script>
 <!-- END PATCH WA PERSONAL TARGET SYNC v2 -->
-
-<!-- PATCH FINAL: Sinkronisasi WA Personal dan Grup setelah Input/Target berubah -->
-<script>
-(function(){
-  'use strict';
-  if (window.__rqUnifiedWaRefreshInstalled) return;
-  window.__rqUnifiedWaRefreshInstalled = true;
-
-  window.refreshAllWaReports = function(studentName){
-    const name = String(studentName || window.selectedInputSantriName || '').trim();
-    if (name) {
-      window.selectedWaSantriName = name;
-      try { window.selectInlineWaSantri?.(name, true); } catch (_) {}
-    }
-    try { window.generateWaReport?.(); }
-    catch (e) { console.warn('Refresh WA Personal gagal:', e); }
-    try { window.generateClassReport?.(); }
-    catch (e) { console.warn('Refresh WA Grup gagal:', e); }
-    try { window.renderTargetReport?.(); } catch (_) {}
-    try { window.refreshInlineTargets?.(); } catch (_) {}
-    try { window.refreshInlineLiveReport?.(); } catch (_) {}
-  };
-
-  function wrapRefresh(name, getStudentName){
-    const original = window[name];
-    if (typeof original !== 'function' || original.__rqUnifiedWaRefreshWrapped) return;
-    const wrapped = function(){
-      const args = arguments;
-      const result = original.apply(this, args);
-      const studentName = getStudentName ? getStudentName(args) : '';
-      // Fungsi laporan hanya membaca data; tidak menambah atau menyimpan histori.
-      window.refreshAllWaReports(studentName);
-      return result;
-    };
-    wrapped.__rqUnifiedWaRefreshWrapped = true;
-    window[name] = wrapped;
-  }
-
-  wrapRefresh('saveSectionData', args => args[0]);
-  wrapRefresh('saveInputTarget', args => args[1]);
-  wrapRefresh('deleteInputTarget', args => args[1]);
-
-  // Bila pengguna berpindah santri dari kontrol Input lain, samakan pilihan personal.
-  document.addEventListener('click', function(event){
-    const choice = event.target?.closest?.('[data-santri-name]');
-    if (!choice) return;
-    const name = String(choice.getAttribute('data-santri-name') || '').trim();
-    if (name && name === String(window.selectedInputSantriName || '').trim()) {
-      window.refreshAllWaReports(name);
-    }
-  }, true);
-})();
-</script>
