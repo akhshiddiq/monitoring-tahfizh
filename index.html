@@ -24,6 +24,52 @@ f<!-- Target UI: panel target lama disembunyikan; fungsi penyimpanan lama dipert
         })();
     </script>
     <title>Monitoring Tahfizh RQ Al-Khansa</title>
+    <script id="rq-wa-expired-target-filter-v1">
+    (function () {
+        'use strict';
+        function formatWibDateKey(date) {
+            if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
+            try {
+                const parts = new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+                }).formatToParts(date);
+                const y = parts.find(x => x.type === 'year')?.value;
+                const m = parts.find(x => x.type === 'month')?.value;
+                const d = parts.find(x => x.type === 'day')?.value;
+                return y && m && d ? `${y}-${m}-${d}` : '';
+            } catch (_) {
+                return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+            }
+        }
+        function validDateKey(year, month, day) {
+            const y = Number(year), m = Number(month), d = Number(day);
+            const check = new Date(Date.UTC(y, m - 1, d));
+            if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d) ||
+                check.getUTCFullYear() !== y || check.getUTCMonth() + 1 !== m || check.getUTCDate() !== d) return '';
+            return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+        function targetDateKey(value) {
+            if (value === null || value === undefined || value === '') return '';
+            if (value instanceof Date) return formatWibDateKey(value);
+            if (typeof value === 'number' && Number.isFinite(value)) return formatWibDateKey(new Date(value));
+            const raw = String(value).trim();
+            let match = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[T\s])/);
+            if (match) return validDateKey(match[1], match[2], match[3]);
+            // Format tanggal Indonesia: DD/MM/YYYY, DD-MM-YYYY, atau DD.MM.YYYY.
+            match = raw.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+            if (match) return validDateKey(match[3], match[2], match[1]);
+            const parsed = new Date(raw);
+            return Number.isNaN(parsed.getTime()) ? '' : formatWibDateKey(parsed);
+        }
+        window.rqIsExpiredWaTarget = function (endDate) {
+            const endKey = targetDateKey(endDate);
+            const todayKey = formatWibDateKey(new Date());
+            // Tanggal selesai yang sama dengan hari ini tetap tampil sampai hari berakhir.
+            return !!(endKey && todayKey && endKey < todayKey);
+        };
+    })();
+    </script>
+
 <!-- V15: Input santri terpilih otomatis membuka semua form; tombol Buka Form dihapus. -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -4335,17 +4381,12 @@ f<!-- Target UI: panel target lama disembunyikan; fungsi penyimpanan lama dipert
                         const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
                         return `${Number(m[3])} ${months[Number(m[2])-1] || m[2]}`;
                     };
-                    const todayWIBParts = new Intl.DateTimeFormat('en-CA', {
-                        timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
-                    }).formatToParts(new Date());
-                    const todayWIB = `${todayWIBParts.find(x => x.type === 'year')?.value}-${todayWIBParts.find(x => x.type === 'month')?.value}-${todayWIBParts.find(x => x.type === 'day')?.value}`;
                     const buildSavedTargets = cat => {
                         const rows = [];
                         for (let slot = 1; slot <= 3; slot++) {
                             const item = targetStore[`${cat}|${s.name}|${slot}`];
                             if (!item || item.rqResetInactive === true) continue;
-                            const endDate = String(item.selesai || '').trim().slice(0, 10);
-                            if (/^\\d{4}-\\d{2}-\\d{2}$/.test(endDate) && endDate < todayWIB) continue;
+                            if (window.rqIsExpiredWaTarget?.(item.selesai)) continue;
                             const surat = String(item.surah || '').trim();
                             const ayat = Number(item.ayat);
                             if (!surat || !Number.isInteger(ayat) || ayat < 1) continue;
@@ -12885,10 +12926,7 @@ connectBtn.addEventListener('click',connect);backupBtn.addEventListener('click',
        }
      }
      if(!t||t.rqResetInactive===true||!String(t.surah||'').trim()||!Number.isInteger(Number(t.ayat))||Number(t.ayat)<1)continue;
-     const endDate=String(t.selesai||'').trim().slice(0,10);
-     const todayParts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
-     const todayWIB=`${todayParts.find(x=>x.type==='year')?.value}-${todayParts.find(x=>x.type==='month')?.value}-${todayParts.find(x=>x.type==='day')?.value}`;
-     if(/^\\d{4}-\\d{2}-\\d{2}$/.test(endDate)&&endDate<todayWIB)continue;
+     if(window.rqIsExpiredWaTarget?.(t.selesai))continue;
      out.push({...t,slot,category:type,surah:String(t.surah).trim(),ayat:Number(t.ayat)});
    }
    return out;
@@ -14976,10 +15014,7 @@ async function init(){await migrateLegacy();addPanels();addMenu();const ob=new M
           if(norm(stored)===wanted){item=value;break;}
         }}
         if(!item||item.rqResetInactive===true)continue;
-        const endDate=String(item.selesai||'').trim().slice(0,10);
-        const todayParts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
-        const todayWIB=`${todayParts.find(x=>x.type==='year')?.value}-${todayParts.find(x=>x.type==='month')?.value}-${todayParts.find(x=>x.type==='day')?.value}`;
-        if(/^\\d{4}-\\d{2}-\\d{2}$/.test(endDate)&&endDate<todayWIB)continue;
+        if(window.rqIsExpiredWaTarget?.(item.selesai))continue;
         const surah=String(item.surah||'').trim(),ayat=Number(item.ayat);
         if(!surah||!Number.isInteger(ayat)||ayat<1)continue;
         const date=v=>{if(!v)return '';const d=new Date(String(v)+'T00:00:00');return Number.isNaN(d.getTime())?String(v):`${d.getDate()} ${['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][d.getMonth()]}`};
