@@ -4726,6 +4726,8 @@ f<!-- Target UI: panel target lama disembunyikan; fungsi penyimpanan lama dipert
                     localStorage.setItem('rq_version_operator_name', val);
                     localStorage.setItem('rq_import_operator_name', val);
                 }
+                // Gunakan persiapan backup terpadu agar seluruh draft Input, target, dan waktu terakhir ikut CSV.
+                try { window.rqPrepareCompleteInputBackup?.(); } catch (backupInputError) { console.warn('Persiapan Input sebelum CSV:',backupInputError); }
                 // Ambil snapshot terbaru dari form yang sedang tampil sebelum membuat backup.
                 // Jalankan penyimpanan cache resmi terlebih dahulu, lalu lengkapi field yang sedang aktif.
                 try { await Promise.resolve(window.persistFormCache?.(true)); } catch (cacheError) { console.warn('persistFormCache sebelum backup:',cacheError); }
@@ -8349,7 +8351,7 @@ f<!-- Target UI: panel target lama disembunyikan; fungsi penyimpanan lama dipert
 <section id="section-backup" class="hidden space-y-4">
   <div class="rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-2">
     <h2 class="text-lg sm:text-xl font-black text-emerald-800 dark:text-emerald-300"><i class="fa-solid fa-cloud-arrow-up mr-2"></i>Backup Data & Foto</h2>
-    <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">Pusat pencadangan aplikasi. Data utama tetap tersimpan offline di perangkat. Gunakan Google Drive untuk menyimpan salinan data aplikasi serta foto koreksi Bacaan dan Hafalan.</p>
+    <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">Pusat pencadangan aplikasi. Backup offline, CSV, Backup Pengaman, dan Google Drive menyertakan seluruh kolom Menu Input (Bacaan, Hafalan Baru, Muroja’ah, dan Tugas), draft yang belum dikirim, target per slot, riwayat, serta tanggal dan waktu terakhir input. Foto koreksi Bacaan dan Hafalan di Google Drive dicadangkan terpisah.</p>
   </div>
   <div id="rqBackupMenuMount" class="space-y-4"><div id="rqOfflineCenter" aria-label="Pusat data offline">
   <div class="rq-offline-card">
@@ -8404,7 +8406,7 @@ html.dark #rqSafetyBackupBox #rqSafetyBackupLocation b{color:#ecfdf5 !important}
     </div>
     <div id="rqDriveBackupBox" style="margin-top:12px;padding:15px;border:2px solid #16a34a;border-radius:16px;background:#f0fdf4;color:#14532d">
       <div style="font-weight:900;font-size:15px;margin-bottom:5px">☁️ Backup Google Drive</div>
-      <div style="font-size:11px;line-height:1.55;margin-bottom:10px">Backup data aplikasi dan foto koreksi Bacaan/Hafalan ke Google Drive. Penyimpanan lokal tetap menjadi penyimpanan utama.</div>
+      <div style="font-size:11px;line-height:1.55;margin-bottom:10px">Backup seluruh data aplikasi ke Google Drive, termasuk nilai semua kolom Input Bacaan, Hafalan Baru, Muroja’ah, Tugas, draft target yang belum disimpan, target per slot, riwayat, serta waktu terakhir input setiap kategori. Foto koreksi Bacaan/Hafalan juga dicadangkan terpisah. Penyimpanan lokal tetap menjadi penyimpanan utama.</div>
       <label for="rqDriveClientId" style="display:block;font-size:11px;font-weight:900;margin-bottom:4px">Google OAuth Client ID</label>
       <input id="rqDriveClientId" type="text" placeholder="Tempel OAuth Client ID dari Google Cloud" style="width:100%;padding:9px;border:1px solid #86efac;border-radius:9px;background:white;color:#0f172a;font-size:12px;margin-bottom:8px">
       <div style="display:flex;flex-wrap:wrap;gap:7px">
@@ -8588,7 +8590,7 @@ html.dark #rqSafetyBackupBox #rqSafetyBackupLocation b{color:#ecfdf5 !important}
                             <i class="fa-solid fa-download"></i> Download CSV
                         </div>
                         <p class="text-[11px] text-slate-600 dark:text-slate-400 font-bold">
-                            Mengunduh seluruh data aplikasi yang tersimpan di perangkat dalam satu file CSV.
+                            Mengunduh seluruh data aplikasi yang tersimpan di perangkat dalam satu file CSV, termasuk cache kolom Input, draft target, target tersimpan, riwayat, dan waktu terakhir input.
                         </p>
                         <button onclick="window.exportAllLocalDataToCsv()" class="w-full px-4 py-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition active:scale-95">
                             <i class="fa-solid fa-download"></i> Download Semua Data CSV
@@ -9211,7 +9213,8 @@ ATURAN DATA INPUT DAN BACKUP:
     }catch(e){ if(e?.name!=='AbortError') notify('Pemilihan folder dibatalkan/gagal: '+(e?.message||e),'error'); return null; }
   }
   async function writeSafetyBackupToFolder(reason){
-    // PATCH: pastikan cache Kolom Input selesai ditulis sebelum backup pengaman.
+    // Pastikan seluruh state Input dan target tersimpan sebelum backup pengaman.
+    try{ window.rqPrepareCompleteInputBackup?.(); }catch(e){ console.warn('Persiapan backup pengaman:',e); }
     try{ window.persistFormCache?.(true); }catch(_){}
     const h=await getSafetyFolder();
     if(!h){
@@ -9222,7 +9225,7 @@ ATURAN DATA INPUT DAN BACKUP:
     const c=collect();
     const payload={
       format:'rq-al-khansa-offline-backup', version:2, createdAt:new Date().toISOString(),
-      deviceOnly:true, reason:String(reason||'pengaman'), localStorage:c.data
+      deviceOnly:true, reason:String(reason||'pengaman'), localStorage:c.data, inputSnapshot:window.rqBuildInputBackupManifest?.()||null
     };
     const stamp=new Date().toISOString().replace(/[:.]/g,'-');
     const fileName='RQ-Al-Khansa-Safety-'+String(reason||'backup').replace(/[^a-zA-Z0-9_-]+/g,'-')+'-'+stamp+'.json';
@@ -9293,16 +9296,18 @@ ATURAN DATA INPUT DAN BACKUP:
 
   backupBtn?.addEventListener('click',()=>{
     try{
-      // PATCH: pastikan state Kolom Input tersimpan sinkron sebelum backup dibuat.
+      // Ambil seluruh kolom Input, target tersimpan/draft, master santri, dan waktu input terakhir.
+      try{ window.rqPrepareCompleteInputBackup?.(); }catch(e){ console.warn('Persiapan backup offline:',e); }
       try{ window.persistFormCache?.(true); }catch(_){}
       const c=collect();
       const payload={
         format:'rq-al-khansa-offline-backup',
-        version:1,
+        version:2,
         createdAt:new Date().toISOString(),
         deviceOnly:true,
-        localStorage:c.data
-      };
+        localStorage:c.data,
+        inputSnapshot:window.rqBuildInputBackupManifest?.()||null
+      }
       const stamp=new Date().toISOString().replace(/[:.]/g,'-');
       downloadJson(payload,'RQ-Al-Khansa-Backup-'+stamp+'.json');
       notify('Backup data berhasil dibuat.','success');
@@ -9329,6 +9334,7 @@ ATURAN DATA INPUT DAN BACKUP:
       try{
         for(const k of Object.keys(snapshot))localStorage.removeItem(k);
         for(const [k,v] of Object.entries(obj.localStorage)){if(k.startsWith('rq_')&&k!=='rq_undo_snapshots_v1')localStorage.setItem(k,String(v));}
+      window.rqApplyInputBackupManifest?.(obj);
       try{localStorage.setItem('rq_undo_snapshots_v1','[]');}catch(_){}
       }catch(writeError){
         try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('rq_'))localStorage.removeItem(k);}for(const [k,v] of Object.entries(snapshot))localStorage.setItem(k,v);}catch(rollbackError){console.error('Rollback Restore JSON gagal:',rollbackError);}
@@ -11293,7 +11299,7 @@ async function driveFetch(url,options={}){const res=await fetch(url,{...options,
 async function createFolder(name,parent){const meta={name,mimeType:'application/vnd.google-apps.folder'};if(parent)meta.parents=[parent];return driveFetch('https://www.googleapis.com/drive/v3/files?fields=id,name,webViewLink',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(meta)});}
 async function getRootFolder(){const q=encodeURIComponent("name='Backup Monitoring Tahfizh RQ Al-Khansa' and mimeType='application/vnd.google-apps.folder' and trashed=false");const found=await driveFetch('https://www.googleapis.com/drive/v3/files?q='+q+'&spaces=drive&pageSize=10&fields=files(id,name,webViewLink)');if(found.files?.length)return found.files[0];return createFolder('Backup Monitoring Tahfizh RQ Al-Khansa',null);}
 async function uploadBlob(name,mime,blob,parent){const meta={name,mimeType:mime,parents:[parent]};const start=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':mime,'X-Upload-Content-Length':String(blob.size)},body:JSON.stringify(meta)});if(!start.ok){let e={};try{e=await start.json()}catch(_){}throw new Error(e?.error?.message||'Google Drive gagal menyiapkan unggahan ('+start.status+').');}const uploadUrl=start.headers.get('Location');if(!uploadUrl)throw new Error('Alamat unggah Google Drive tidak diterima browser.');const done=await fetch(uploadUrl,{method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':mime},body:blob});let result={};try{result=await done.json()}catch(_){}if(!done.ok)throw new Error(result?.error?.message||('Gagal mengunggah file ('+done.status+').'));return result;}
-function localSnapshot(){try{window.hydrateInputFormsFromHistory?.(true)}catch(e){console.warn('Sinkronisasi cache dari riwayat sebelum backup:',e)}try{const cache=window.localFormCache&&typeof window.localFormCache==='object'?window.localFormCache:{};document.querySelectorAll('input[id],select[id],textarea[id]').forEach(el=>{if(!el.id||el.type==='file'||el.type==='button'||el.type==='submit')return;cache[el.id]=(el.type==='checkbox'||el.type==='radio')?(el.checked?(el.value||'1'):''):String(el.value??'');});window.localFormCache=cache;localStorage.setItem('rq_form_input_state_v1',JSON.stringify(cache));}catch(e){console.warn('Pengambilan nilai form/tanggal sebelum backup:',e)}try{window.persistFormCache?.(true)}catch(e){console.warn('Penyimpanan cache sebelum backup:',e)}const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k!=='rq_undo_snapshots_v1')data[k]=localStorage.getItem(k)}return{format:'rq-al-khansa-google-drive-backup',version:2,createdAt:new Date().toISOString(),origin:location.origin,localStorage:data};}
+function localSnapshot(){try{window.rqPrepareCompleteInputBackup?.()}catch(e){console.warn('Persiapan seluruh data Input sebelum backup Google Drive:',e)}const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k!=='rq_undo_snapshots_v1')data[k]=localStorage.getItem(k)}return{format:'rq-al-khansa-google-drive-backup',version:3,createdAt:new Date().toISOString(),origin:location.origin,localStorage:data,inputSnapshot:window.rqBuildInputBackupManifest?.()||null};}
 function openCorrectionDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('rq_image_corrections_db',3);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('corrections'))db.createObjectStore('corrections',{keyPath:'id'});};req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains('corrections')){db.close();reject(new Error('Penyimpanan foto koreksi belum memiliki tabel corrections. Muat ulang aplikasi untuk memperbaiki skema.'));return;}resolve(db);};req.onerror=()=>reject(req.error||new Error('Tidak dapat membuka database foto koreksi.'));req.onblocked=()=>reject(new Error('Perbaikan database foto tertahan tab lain. Tutup tab aplikasi lain lalu coba lagi.'));});}
 async function getCorrections(){const db=await openCorrectionDB();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('corrections','readonly'),req=tx.objectStore('corrections').getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});}finally{db.close();}}
 function dataUrlBlob(dataUrl){if(dataUrl instanceof Blob)return dataUrl;const parts=String(dataUrl||'').split(',');if(parts.length<2)throw new Error('Format foto koreksi tidak valid.');const mime=(parts[0].match(/data:([^;]+)/)||[])[1]||'image/jpeg';const raw=atob(parts[1]);const arr=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);return new Blob([arr],{type:mime});}
@@ -11394,6 +11400,7 @@ async function syncFromDrive(){
       for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('rq_'))localStorage.removeItem(k);}
       // Snapshot Undo berukuran besar dan hanya berlaku untuk perangkat ini. Jangan pernah dipulihkan dari Drive.
       for(const [k,v] of Object.entries(app.localStorage)){if(k.startsWith('rq_')&&k!=='rq_undo_snapshots_v1')localStorage.setItem(k,String(v));}
+      window.rqApplyInputBackupManifest?.(app);
       try{localStorage.setItem('rq_undo_snapshots_v1','[]');}catch(_){}
       await replaceCorrectionRecords(restored);
       // Pastikan cache kolom Input diselaraskan dengan riwayat yang baru dipulihkan.
@@ -11434,6 +11441,7 @@ appJsonBtn?.addEventListener('click',async()=>{
     try{
       for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('rq_'))localStorage.removeItem(k);}
       for(const [k,v] of Object.entries(obj.localStorage)){if(k.startsWith('rq_')&&k!=='rq_undo_snapshots_v1')localStorage.setItem(k,String(v));}
+      window.rqApplyInputBackupManifest?.(obj);
       try{localStorage.setItem('rq_undo_snapshots_v1','[]');}catch(_){}
     }catch(e){
       for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('rq_'))localStorage.removeItem(k);}
@@ -14587,3 +14595,280 @@ async function init(){await migrateLegacy();addPanels();addMenu();const ob=new M
   document.addEventListener('rq:input-ready',init);
 })();
 </script>
+
+
+
+<!-- PATCH BACKUP INPUT LENGKAP v3: semua draft form, target slot, riwayat, master, dan timestamp ikut backup offline/Drive. -->
+<script id="rq-complete-input-backup-v3">
+(function(){
+  'use strict';
+  const FORM_KEY='rq_form_input_state_v1';
+  const TARGET_KEY='rq_slot_targets_v1';
+  const TARGET_DRAFT_KEY='rq_slot_target_drafts_v1';
+  const HISTORY_KEYS={bacaan:'rq_history_bacaan',hafalan:'rq_history_hafalan',murojaah:'rq_history_murojaah',tugas:'rq_history_tugas'};
+  const parse=(raw,fallback)=>{try{return JSON.parse(raw||'')}catch(_){return fallback}};
+  const norm=v=>String(v??'').trim().toLowerCase();
+  const getHistory=key=>{const v=parse(localStorage.getItem(key),[]);return Array.isArray(v)?v:[]};
+  const timeOf=item=>{
+    const raw=Number(item?.rawTime);
+    if(Number.isFinite(raw)&&raw>0)return raw;
+    const parsed=Date.parse(String(item?.timestamp||''));
+    if(Number.isFinite(parsed))return parsed;
+    const date=Date.parse(String(item?.tanggal||''));
+    return Number.isFinite(date)?date:0;
+  };
+  function captureTargetDrafts(){
+    const drafts=parse(localStorage.getItem(TARGET_DRAFT_KEY),{});
+    document.querySelectorAll('.rq-slot-target-panel').forEach(panel=>{
+      const key=String(panel.dataset.rqTargetKey||'').trim();
+      if(!key)return;
+      const read=selector=>String(panel.querySelector(selector)?.value??'');
+      const item={surah:read('.rq-st-surah'),ayat:read('.rq-st-ayat'),mulai:read('.rq-st-start'),selesai:read('.rq-st-end'),capturedAt:new Date().toISOString()};
+      if(item.surah||item.ayat||item.mulai||item.selesai)drafts[key]=item;
+    });
+    try{localStorage.setItem(TARGET_DRAFT_KEY,JSON.stringify(drafts));}catch(e){console.warn('Draft target tidak dapat disimpan:',e);}
+    return drafts;
+  }
+  function captureVisibleForms(){
+    const cache=parse(localStorage.getItem(FORM_KEY),{})||{};
+    const inMemory=window.localFormCache&&typeof window.localFormCache==='object'?window.localFormCache:{};
+    Object.assign(cache,inMemory);
+    document.querySelectorAll('input[id],select[id],textarea[id],[contenteditable="true"][id]').forEach(el=>{
+      if(!el.id||el.type==='file'||el.type==='button'||el.type==='submit')return;
+      cache[el.id]=el.isContentEditable?String(el.innerHTML??el.textContent??''):
+        ((el.type==='checkbox'||el.type==='radio')?(el.checked?(el.value||'1'):''):String(el.value??''));
+    });
+    window.localFormCache=cache;
+    localStorage.setItem(FORM_KEY,JSON.stringify(cache));
+    try{window.persistFormCache?.(true);}catch(_){}
+    return cache;
+  }
+  function latestByStudent(){
+    const result={};
+    for(const [category,key] of Object.entries(HISTORY_KEYS)){
+      const rows=getHistory(key);
+      const latest=new Map();
+      rows.forEach(item=>{
+        const name=String(item?.name||'').trim();if(!name)return;
+        const prev=latest.get(norm(name));
+        if(!prev||timeOf(item)>=timeOf(prev))latest.set(norm(name),item);
+      });
+      latest.forEach((item,nameKey)=>{
+        const name=String(item.name||'').trim();
+        if(!result[name])result[name]={};
+        result[name][category]={
+          tanggal:String(item.tanggal||''),
+          timestamp:String(item.timestamp||''),
+          rawTime:Number(item.rawTime)||timeOf(item)||null,
+          detail:String(item.detail||''),
+          status:String(item.status||''),
+          catatan:String(item.catatan||'')
+        };
+      });
+    }
+    return result;
+  }
+  window.rqPrepareCompleteInputBackup=function(){
+    // Jangan forceOverwrite: itu dapat menimpa draft yang belum dikirim dengan riwayat lama.
+    try{window.hydrateInputFormsFromHistory?.(false);}catch(e){console.warn('Hydrate non-destruktif sebelum backup:',e);}
+    const formState=captureVisibleForms();
+    const targetDrafts=captureTargetDrafts();
+    const lastInputAt=latestByStudent();
+    try{localStorage.setItem('rq_last_input_timestamp_snapshot_v1',JSON.stringify({capturedAt:new Date().toISOString(),timezone:'Asia/Jakarta',items:lastInputAt}));}catch(e){console.warn('Indeks waktu terakhir Input tidak tersimpan:',e);}
+    // Simpan juga salinan master yang telah memuat detail dan tanggal setoran terakhir.
+    try{
+      const master=Array.isArray(window.santriList)?window.santriList:parse(localStorage.getItem('rq_santri_master'),[]);
+      if(Array.isArray(master)){
+        master.forEach(student=>{
+          const recent=lastInputAt[String(student?.name||'').trim()]||lastInputAt[norm(student?.name)]||null;
+          if(!recent)return;
+          const map={bacaan:['lastBacaan','lastBacaanDate'],hafalan:['lastHafalan','lastHafalanDate'],murojaah:['lastMurojaah','lastMurojaahDate'],tugas:['lastTugas','lastTugasDate']};
+          Object.entries(map).forEach(([cat,fields])=>{const v=recent[cat];if(v){student[fields[0]]=v.detail||student[fields[0]]||'-';student[fields[1]]=v.tanggal||student[fields[1]]||'';}});
+        });
+        localStorage.setItem('rq_santri_master',JSON.stringify(master));
+      }
+    }catch(e){console.warn('Master santri tidak dapat disiapkan untuk backup:',e);}
+    try{window.persistFormCache?.(true);}catch(_){}
+    return {formState,targetDrafts,lastInputAt};
+  };
+  window.rqBuildInputBackupManifest=function(){
+    const formState=parse(localStorage.getItem(FORM_KEY),{})||{};
+    const targetDrafts=parse(localStorage.getItem(TARGET_DRAFT_KEY),{})||{};
+    const targetKeys=['rq_slot_targets_v1','rq_target_hafalan_murojaah_v2','rq_target_bacaan_v1'];
+    const targets={};targetKeys.forEach(key=>{const raw=localStorage.getItem(key);if(raw!==null)targets[key]=raw;});
+    const histories={};const historyCounts={};
+    Object.entries(HISTORY_KEYS).forEach(([cat,key])=>{const raw=localStorage.getItem(key);if(raw!==null){histories[cat]=key;historyCounts[cat]=getHistory(key).length;}});
+    return {
+      version:1,
+      capturedAt:new Date().toISOString(),
+      timezone:'Asia/Jakarta',
+      studentCount:Array.isArray(window.santriList)?window.santriList.length:0,
+      formCacheKey:FORM_KEY,
+      formFieldCount:Object.keys(formState).length,
+      formCacheIncludedInLocalStorage:localStorage.getItem(FORM_KEY)!==null,
+      formState,
+      historyKeys:histories,
+      historyCounts,
+      targetKeys:targetKeys.filter(key=>localStorage.getItem(key)!==null),
+      targets,
+      targetDraftKey:TARGET_DRAFT_KEY,
+      targetDraftCount:Object.keys(targetDrafts).length,
+      targetDrafts,
+      lastInputTimestamps:latestByStudent()
+    };
+  };
+  window.rqApplyInputBackupManifest=function(payload){
+    const manifest=payload?.inputSnapshot;if(!manifest||typeof manifest!=='object')return false;
+    // Compatibility fallback for backup files whose primary LocalStorage map is incomplete.
+    if(manifest.formState&&typeof manifest.formState==='object'&&!localStorage.getItem(FORM_KEY))localStorage.setItem(FORM_KEY,JSON.stringify(manifest.formState));
+    if(manifest.targets&&typeof manifest.targets==='object')Object.entries(manifest.targets).forEach(([key,value])=>{if(key.startsWith('rq_')&&localStorage.getItem(key)===null)localStorage.setItem(key,String(value));});
+    if(manifest.targetDrafts&&typeof manifest.targetDrafts==='object'&&localStorage.getItem(TARGET_DRAFT_KEY)===null)localStorage.setItem(TARGET_DRAFT_KEY,JSON.stringify(manifest.targetDrafts));
+    return true;
+  };
+  function restoreTargetDrafts(root){
+    const drafts=parse(localStorage.getItem(TARGET_DRAFT_KEY),{})||{};
+    (root||document).querySelectorAll?.('.rq-slot-target-panel').forEach(panel=>{
+      if(panel.dataset.rqBackupDraftRestored==='1')return;
+      const key=String(panel.dataset.rqTargetKey||'').trim(),draft=drafts[key];if(!key||!draft)return;
+      const set=(selector,value)=>{const el=panel.querySelector(selector);if(el&&value!==undefined&&value!==null)el.value=String(value);};
+      set('.rq-st-surah',draft.surah);set('.rq-st-ayat',draft.ayat);set('.rq-st-start',draft.mulai);set('.rq-st-end',draft.selesai);
+      panel.dataset.rqBackupDraftRestored='1';
+    });
+  }
+  function installTargetDraftPersistence(){
+    const root=document.getElementById('section-setoran')||document.getElementById('section-input')||document.body;
+    if(!root||root.dataset.rqTargetDraftPersistence==='1')return;
+    root.dataset.rqTargetDraftPersistence='1';
+    root.addEventListener('input',event=>{
+      const panel=event.target?.closest?.('.rq-slot-target-panel');if(!panel)return;
+      const key=String(panel.dataset.rqTargetKey||'').trim();if(!key)return;
+      const drafts=parse(localStorage.getItem(TARGET_DRAFT_KEY),{})||{};
+      drafts[key]={surah:String(panel.querySelector('.rq-st-surah')?.value||''),ayat:String(panel.querySelector('.rq-st-ayat')?.value||''),mulai:String(panel.querySelector('.rq-st-start')?.value||''),selesai:String(panel.querySelector('.rq-st-end')?.value||''),capturedAt:new Date().toISOString()};
+      try{localStorage.setItem(TARGET_DRAFT_KEY,JSON.stringify(drafts));}catch(e){console.warn('Draft target tidak tersimpan:',e);}
+    },true);
+    root.addEventListener('change',event=>{if(event.target?.closest?.('.rq-slot-target-panel'))window.rqPrepareCompleteInputBackup?.();},true);
+    root.addEventListener('click',event=>{
+      const button=event.target?.closest?.('.rq-st-save');if(!button)return;
+      const panel=button.closest('.rq-slot-target-panel');const key=String(panel?.dataset?.rqTargetKey||'').trim();if(!key)return;
+      setTimeout(()=>{
+        const data=parse(localStorage.getItem(TARGET_KEY),{})||{};
+        const saved=data[key];
+        if(saved&&String(saved.surah||'')===String(panel.querySelector('.rq-st-surah')?.value||'')&&Number(saved.ayat)===Number(panel.querySelector('.rq-st-ayat')?.value||0)&&String(saved.mulai||'')===String(panel.querySelector('.rq-st-start')?.value||'')&&String(saved.selesai||'')===String(panel.querySelector('.rq-st-end')?.value||'')){
+          const drafts=parse(localStorage.getItem(TARGET_DRAFT_KEY),{})||{};delete drafts[key];localStorage.setItem(TARGET_DRAFT_KEY,JSON.stringify(drafts));
+        }
+      },0);
+    },true);
+    const observer=new MutationObserver(records=>{records.forEach(record=>{record.addedNodes.forEach(node=>{if(node.nodeType===1){if(node.matches?.('.rq-slot-target-panel'))restoreTargetDrafts(node.parentElement||root);node.querySelectorAll?.('.rq-slot-target-panel').forEach(panel=>restoreTargetDrafts(panel.parentElement||root));}});});});
+    observer.observe(root,{childList:true,subtree:true});
+    restoreTargetDrafts(root);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installTargetDraftPersistence,{once:true});else installTargetDraftPersistence();
+})();
+</script>
+<!-- END PATCH BACKUP INPUT LENGKAP v3 -->
+
+<!-- PATCH BACKUP DRAFT TARGET FORM v1: target utama dan surat tambahan ikut tersimpan meski belum menekan Simpan. -->
+<script id="rq-target-form-backup-drafts-v1">
+(function(){
+  'use strict';
+  const KEY='rq_target_form_drafts_v1';
+  const DB_KEY='rq_target_hafalan_murojaah_v2';
+  const parse=(raw,fb)=>{try{return JSON.parse(raw||'')}catch(_){return fb}};
+  const norm=v=>String(v??'').trim().toLowerCase();
+  const descriptors=[
+    {type:'hafalan',slot:'jangkaPendek',base:'inputTargetHafalanJangkaPendek'},
+    {type:'hafalan',slot:'akanDatang',base:'inputTargetHafalanAkanDatang'},
+    {type:'murojaah',slot:'legacy',base:'inputTargetMurojaah'},
+    {type:'bacaan',slot:'legacy',base:'inputTargetBacaan'}
+  ];
+  const id=(base,field,name)=>`${base}${field}_${name}`;
+  function captureOne(student,desc){
+    const name=String(student?.name||'').trim();if(!name)return null;
+    const get=field=>document.getElementById(id(desc.base,field,name));
+    const fields={juz:get('Juz')?.value||'',surat:get('Surat')?.value||'',suratSearch:get('SuratSearch')?.value||'',ayat:get('Ayat')?.value||'',mulai:get('Mulai')?.value||'',selesai:get('Selesai')?.value||'',tampilLaporan:get('TampilLaporan')?.checked!==false};
+    const multi=document.getElementById(`${desc.base}Multi_${name}`);
+    const rows=[];
+    multi?.querySelectorAll('.rq-target-multi-row').forEach(row=>rows.push({juz:row.querySelector('[data-rq-juz]')?.value||'',surat:row.querySelector('[data-rq-surah]')?.value||'',search:row.querySelector('[data-rq-search]')?.value||'',ayat:row.querySelector('[data-rq-ayat]')?.value||'',tampilLaporan:row.querySelector('[data-rq-tampil]')?.checked!==false}));
+    const hasValues=Object.entries(fields).some(([k,v])=>k==='tampilLaporan'?false:String(v||'').trim()!=='')||rows.length>0;
+    return hasValues?{...fields,rows,capturedAt:new Date().toISOString()}:null;
+  }
+  function captureAll(){
+    const drafts=parse(localStorage.getItem(KEY),{})||{};
+    (window.santriList||[]).forEach(student=>descriptors.forEach(desc=>{
+      const key=`${desc.type}|${student.name}|${desc.slot}`,value=captureOne(student,desc);if(value)drafts[key]=value;else delete drafts[key];
+    }));
+    try{localStorage.setItem(KEY,JSON.stringify(drafts));}catch(e){console.warn('Draft target utama tidak tersimpan:',e);}
+    return drafts;
+  }
+  function restoreOne(student,desc,draft){
+    const name=String(student?.name||'').trim();if(!name||!draft)return;
+    const set=(field,value)=>{const el=document.getElementById(id(desc.base,field,name));if(el&&value!==undefined&&value!==null)el.value=String(value);};
+    set('Juz',draft.juz);set('Surat',draft.surat);set('SuratSearch',draft.suratSearch||draft.surat);set('Ayat',draft.ayat);set('Mulai',draft.mulai);set('Selesai',draft.selesai);
+    const show=document.getElementById(id(desc.base,'TampilLaporan',name));if(show&&draft.tampilLaporan!==undefined)show.checked=!!draft.tampilLaporan;
+    const multi=document.getElementById(`${desc.base}Multi_${name}`);
+    if(multi&&Array.isArray(draft.rows)&&typeof window.addTargetSurahRow==='function'){
+      multi.innerHTML='';draft.rows.forEach(row=>window.addTargetSurahRow(name,desc.slot,row));
+    }
+  }
+  function restoreAll(){
+    const drafts=parse(localStorage.getItem(KEY),{})||{};
+    (window.santriList||[]).forEach(student=>descriptors.forEach(desc=>{
+      const draft=drafts[`${desc.type}|${student.name}|${desc.slot}`];if(draft)restoreOne(student,desc,draft);
+    }));
+  }
+  const previousPrepare=window.rqPrepareCompleteInputBackup;
+  window.rqPrepareCompleteInputBackup=function(){
+    const result=typeof previousPrepare==='function'?previousPrepare():{};
+    result.targetFormDrafts=captureAll();
+    return result;
+  };
+  const previousManifest=window.rqBuildInputBackupManifest;
+  window.rqBuildInputBackupManifest=function(){
+    const manifest=typeof previousManifest==='function'?previousManifest():{};
+    const drafts=captureAll();manifest.targetFormDraftKey=KEY;manifest.targetFormDraftCount=Object.keys(drafts).length;manifest.targetFormDrafts=drafts;
+    return manifest;
+  };
+  const previousApply=window.rqApplyInputBackupManifest;
+  window.rqApplyInputBackupManifest=function(payload){
+    const result=typeof previousApply==='function'?previousApply(payload):false;
+    const drafts=payload?.inputSnapshot?.targetFormDrafts;
+    if(drafts&&typeof drafts==='object'&&localStorage.getItem(KEY)===null)localStorage.setItem(KEY,JSON.stringify(drafts));
+    return result||!!drafts;
+  };
+  function install(){
+    const root=document.body;if(!root||root.dataset.rqTargetFormBackupDrafts==='1')return;
+    root.dataset.rqTargetFormBackupDrafts='1';
+    const saveDraftFromEvent=event=>{
+      const target=event.target;if(!target)return;
+      const nameList=(window.santriList||[]).map(x=>String(x?.name||'').trim()).filter(Boolean).sort((a,b)=>b.length-a.length);
+      const idValue=String(target.id||'');
+      for(const name of nameList){
+        for(const desc of descriptors){
+          const base=desc.base;
+          const belongs=idValue.startsWith(base)&&idValue.endsWith('_'+name)||!!target.closest?.(`#${CSS.escape(base+'Multi_'+name)}`);
+          if(!belongs)continue;
+          const drafts=parse(localStorage.getItem(KEY),{})||{};const value=captureOne({name},desc);const key=`${desc.type}|${name}|${desc.slot}`;
+          if(value)drafts[key]=value;else delete drafts[key];
+          try{localStorage.setItem(KEY,JSON.stringify(drafts));}catch(e){console.warn('Penyimpanan draft target gagal:',e);}
+          return;
+        }
+      }
+    };
+    root.addEventListener('input',saveDraftFromEvent,true);root.addEventListener('change',saveDraftFromEvent,true);
+    root.addEventListener('click',event=>{if(event.target?.closest?.('[data-rq-remove]')){const row=event.target.closest('.rq-target-multi-row');if(row)setTimeout(()=>saveDraftFromEvent({target:row}),0);}},true);
+    const oldSave=window.saveInputTarget;
+    if(typeof oldSave==='function'&&!oldSave.__rqTargetDraftWrapped){
+      const wrapped=function(type,name,slot='legacy'){
+        const key=`${type}|${name}|${slot}`,before=localStorage.getItem(DB_KEY),result=oldSave.apply(this,arguments),after=localStorage.getItem(DB_KEY);
+        if(after!==before){const drafts=parse(localStorage.getItem(KEY),{})||{};delete drafts[key];localStorage.setItem(KEY,JSON.stringify(drafts));}
+        return result;
+      };wrapped.__rqTargetDraftWrapped=true;window.saveInputTarget=wrapped;
+    }
+    const observer=new MutationObserver(records=>{if(records.some(record=>record.addedNodes.length))restoreAll();});
+    observer.observe(root,{childList:true,subtree:true});
+    restoreAll();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
+})();
+</script>
+<!-- END PATCH BACKUP DRAFT TARGET FORM v1 -->
